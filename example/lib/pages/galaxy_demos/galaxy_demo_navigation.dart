@@ -50,6 +50,7 @@ class _GalleryReturnBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = GalleryL10n.of(context);
     final colors = OneUiTheme.of(context).colorScheme;
+    final window = MediaQuery.of(context);
     final label = l10n.t('Back to Gallery', '갤러리로 돌아가기');
     return ColoredBox(
       color: colors.background,
@@ -81,7 +82,14 @@ class _GalleryReturnBar extends StatelessWidget {
                 ),
               ),
             ),
-            Expanded(child: child),
+            // The return bar has already consumed the top padding. Preserve
+            // the physical window insets for AppBarLayout's height calculation.
+            Expanded(
+              child: MediaQuery(
+                data: window.copyWith(padding: window.padding.copyWith(top: 0)),
+                child: child,
+              ),
+            ),
           ],
         ),
       ),

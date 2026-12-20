@@ -3,6 +3,19 @@ import 'package:flutter/widgets.dart';
 import '../foundation/foundation.dart';
 import '../icons/icons.dart';
 
+/// Surface and spacing of a compact chip.
+enum OneUiChipStyle {
+  /// Standard action, choice or filter.
+  standard,
+
+  /// My Files time and type filters with an inset pill and a 40dp target.
+  /// Chips with a delete action fall back to the standard layout.
+  filesFilter,
+
+  /// My Files recent searches with a separate delete button.
+  filesRecent,
+}
+
 /// A compact filter, choice or action pill. Deletion is a separate action.
 class OneUiChip extends StatelessWidget {
   /// Creates a compact action or filter chip. Provide [onTap] for an action
@@ -11,6 +24,7 @@ class OneUiChip extends StatelessWidget {
     super.key,
     required this.label,
     this.labelStyle,
+    this.style = OneUiChipStyle.standard,
     this.selected = false,
     this.onSelected,
     this.onTap,
@@ -21,6 +35,9 @@ class OneUiChip extends StatelessWidget {
     this.semanticsLabel,
     this.deleteSemanticsLabel,
   }) : assert(onSelected == null || onTap == null);
+
+  /// Selects the surface and spacing independently of the label style.
+  final OneUiChipStyle style;
 
   /// Visible chip label.
   final String label;
@@ -68,12 +85,18 @@ class OneUiChip extends StatelessWidget {
         : colors.nav;
     final callback = onSelected == null ? onTap : () => onSelected!(!selected);
     final leading = selected && showCheckmark ? OneUiIcons.check : leadingIcon;
+    final recent = style == OneUiChipStyle.filesRecent;
+    final filter = style == OneUiChipStyle.filesFilter && onDeleted == null;
     final body = Padding(
       padding: EdgeInsetsDirectional.fromSTEB(
-        12,
-        4,
-        onDeleted == null ? 12 : 0,
-        4,
+        filter || recent ? 16 : 12,
+        filter ? 8 : 4,
+        onDeleted != null
+            ? 0
+            : filter
+            ? 16
+            : 12,
+        filter ? 8 : 4,
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 24),
@@ -104,7 +127,38 @@ class OneUiChip extends StatelessWidget {
         ),
       ),
     );
+    if (filter) {
+      final border = _FileFilterBorder(
+        side: selected
+            ? BorderSide.none
+            : BorderSide(
+                color: theme.isDark
+                    ? const Color(0xFF636368)
+                    : const Color(0xFFCCCCCE),
+              ),
+      );
+      return Opacity(
+        opacity: callback == null ? .4 : 1,
+        child: OneUiTappable(
+          onTap: callback,
+          semanticsLabel: semanticsLabel,
+          semanticsSelected: selected,
+          shape: border,
+          listRipple: true,
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: border,
+              color: selected ? colors.primary.withValues(alpha: .12) : null,
+            ),
+            child: semanticsLabel == null
+                ? body
+                : ExcludeSemantics(child: body),
+          ),
+        ),
+      );
+    }
     final action = OneUiTappable(
+      listRipple: recent,
       onTap: callback,
       semanticsLabel: semanticsLabel,
       semanticsSelected: onSelected != null || selected ? selected : null,
@@ -120,7 +174,11 @@ class OneUiChip extends StatelessWidget {
         ),
         curve: OneUiMotion.standard,
         decoration: ShapeDecoration(
-          color: selected
+          color: recent
+              ? theme.isDark
+                    ? const Color(0xFF3A3A3D)
+                    : const Color(0xFFE4E4E7)
+              : selected
               ? colors.primary.withValues(alpha: 0.12)
               : colors.component,
           shape: OneUiSquircleBorder(
@@ -137,13 +195,30 @@ class OneUiChip extends StatelessWidget {
             if (onDeleted != null)
               OneUiTappable(
                 onTap: onDeleted,
+                listRipple: recent,
                 borderRadius: OneUiRadius.pillBorder,
                 semanticsLabel: deleteSemanticsLabel ?? 'Remove $label',
                 child: SizedBox(
-                  width: 36,
+                  width: recent ? 32 : 36,
                   height: 32,
                   child: Center(
-                    child: OneUiIcon(OneUiIcons.close, size: 20, color: fg),
+                    child: recent
+                        ? DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: theme.isDark
+                                  ? const Color(0x26FCFCFF)
+                                  : const Color(0x1A17171A),
+                            ),
+                            child: OneUiIcon(
+                              OneUiIcons.close,
+                              size: 20,
+                              color: theme.isDark
+                                  ? const Color(0xFFE9E9EC)
+                                  : const Color(0xFF252528),
+                            ),
+                          )
+                        : OneUiIcon(OneUiIcons.close, size: 20, color: fg),
                   ),
                 ),
               ),
@@ -152,6 +227,24 @@ class OneUiChip extends StatelessWidget {
       ),
     );
   }
+}
+
+// Both the layer-list and its recoil mask have a 4dp inset. The outer
+// hit area still includes it, so adjacent filters need no extra gap.
+class _FileFilterBorder extends StadiumBorder {
+  const _FileFilterBorder({super.side});
+
+  @override
+  StadiumBorder copyWith({BorderSide? side}) =>
+      _FileFilterBorder(side: side ?? this.side);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      super.getOuterPath(rect.deflate(4), textDirection: textDirection);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) =>
+      super.paint(canvas, rect.deflate(4), textDirection: textDirection);
 }
 
 /// A larger squircle choice with optional icon and supporting text.

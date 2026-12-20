@@ -105,7 +105,9 @@ class OneUiToast extends StatelessWidget {
             snackbar: snackbar,
           );
     return OneUiBlurSurface(
-      shape: snackbar ? _snackbarShape : const StadiumBorder(),
+      // SystemUI sem_text_toast uses framework toast_frame. Its 22dp
+      // radius stays fixed as a second line increases the surface height.
+      shape: snackbar || system ? _feedbackShape : const StadiumBorder(),
       shadows: system
           ? null
           : [
@@ -117,17 +119,19 @@ class OneUiToast extends StatelessWidget {
               ),
             ],
       color: system
-          ? const Color(0xFF707070)
+          ? const Color(0xE647474A)
           : snackbar
           ? const Color(0xFF4D4D52)
           : colors.background,
-      enableBlur: false,
+      // SystemUIToast requests SemBlurInfo when attached. Use the Flutter
+      // theme's blur preference and leave app toasts and snackbars opaque.
+      enableBlur: system ? null : false,
       borderSide: system || snackbar ? BorderSide.none : null,
       constraints: system || snackbar
           ? const BoxConstraints(minHeight: 44)
           : null,
       padding: system
-          ? const EdgeInsets.symmetric(horizontal: 20, vertical: 10)
+          ? const EdgeInsets.symmetric(horizontal: 20, vertical: 9)
           : snackbar
           ? EdgeInsets.zero
           : const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -176,7 +180,7 @@ class OneUiToast extends StatelessWidget {
 
 final _hardBreak = RegExp(r'[\r\n\u0085\u2028\u2029]');
 
-const _snackbarShape = RoundedRectangleBorder(
+const _feedbackShape = RoundedRectangleBorder(
   borderRadius: BorderRadius.all(Radius.circular(22)),
 );
 
@@ -357,7 +361,7 @@ class _ToastAction extends StatelessWidget {
           decoration: BoxDecoration(
             color: background,
             borderRadius: snackbar
-                ? _snackbarShape.borderRadius
+                ? _feedbackShape.borderRadius
                 : BorderRadius.circular(20),
           ),
           child: content,
@@ -371,7 +375,7 @@ class _ToastAction extends StatelessWidget {
           : pill
           ? OneUiColors.snackbarSuggestActionRipple
           : OneUiColors.snackbarActionRipple,
-      shape: snackbar ? _snackbarShape : const StadiumBorder(),
+      shape: snackbar ? _feedbackShape : const StadiumBorder(),
       child: content,
     );
   }

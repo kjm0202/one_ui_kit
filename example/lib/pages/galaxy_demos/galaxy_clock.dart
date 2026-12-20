@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:one_ui_kit/one_ui_kit.dart';
 
+import 'galaxy_clock_toolbar.dart';
 import 'galaxy_counters.dart';
 import 'galaxy_screen.dart';
 import 'galaxy_world_clock.dart';
@@ -33,8 +34,12 @@ class GalaxyClockDemo extends StatefulWidget {
 
 class _GalaxyClockDemoState extends State<GalaxyClockDemo> {
   int _tab = 0;
-  final List<_Alarm> _alarms = [
-    (
+  // Insertion order is also the user's custom order. Sorting is a view
+  // operation so editing a time cannot move a row in the custom list.
+  _AlarmOrder _order = _AlarmOrder.time;
+  int _nextId = 5;
+  final Map<int, _Alarm> _alarms = {
+    0: (
       title: '기상',
       time: const OneUiTimeOfDay(hour: 7, minute: 0),
       date: null,
@@ -43,7 +48,7 @@ class _GalaxyClockDemoState extends State<GalaxyClockDemo> {
       cues: _defaultCues,
       vibrate: true,
     ),
-    (
+    1: (
       title: '점심 산책',
       time: const OneUiTimeOfDay(hour: 12, minute: 30),
       date: null,
@@ -52,7 +57,7 @@ class _GalaxyClockDemoState extends State<GalaxyClockDemo> {
       cues: _defaultCues,
       vibrate: false,
     ),
-    (
+    2: (
       title: '스트레칭',
       time: const OneUiTimeOfDay(hour: 15, minute: 20),
       date: null,
@@ -61,7 +66,7 @@ class _GalaxyClockDemoState extends State<GalaxyClockDemo> {
       cues: _defaultCues,
       vibrate: true,
     ),
-    (
+    3: (
       title: '책 읽기',
       time: const OneUiTimeOfDay(hour: 20, minute: 45),
       date: null,
@@ -70,7 +75,7 @@ class _GalaxyClockDemoState extends State<GalaxyClockDemo> {
       cues: _defaultCues,
       vibrate: false,
     ),
-    (
+    4: (
       title: '내일 준비',
       time: const OneUiTimeOfDay(hour: 22, minute: 0),
       date: null,
@@ -79,7 +84,19 @@ class _GalaxyClockDemoState extends State<GalaxyClockDemo> {
       cues: _defaultCues,
       vibrate: false,
     ),
-  ];
+  };
+
+  List<MapEntry<int, _Alarm>> get _ordered {
+    final rows = _alarms.entries.toList();
+    if (_order == _AlarmOrder.time) {
+      rows.sort((a, b) {
+        final byTime = _alarmMinutes(a.value.time)
+            .compareTo(_alarmMinutes(b.value.time));
+        return byTime == 0 ? a.key.compareTo(b.key) : byTime;
+      });
+    }
+    return rows;
+  }
 
   static const _tabs = [
     OneUiNavigationDestination(
@@ -111,15 +128,36 @@ class _GalaxyClockDemoState extends State<GalaxyClockDemo> {
     );
     if (!mounted || result == null) return;
     setState(() {
-      if (index == null) {
-        _alarms.add(result);
-      } else {
-        _alarms[index] = result;
-      }
-      _alarms.sort(
-        (a, b) => _alarmMinutes(a.time).compareTo(_alarmMinutes(b.time)),
-      );
+      _alarms[index ?? _nextId++] = result;
     });
+  }
+
+  Future<void> _sortAlarms() async {
+    final anchor = _alarmMenu.currentContext?.findRenderObject() as RenderBox?;
+    if (anchor == null || !anchor.attached) return;
+    final navigator = Navigator.of(context);
+    final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
+    final toolbar = OneUiAppBarMetrics.of(context);
+    // showAsDropDown(toolbar, 0, -toolbar.height + 4, END). Our action
+    // is centered vertically in the toolbar's content area below its inset.
+    final center = anchor.localToGlobal(
+      anchor.size.center(Offset.zero),
+      ancestor: overlay,
+    );
+    final top = center.dy - toolbar.toolbarHeight / 2 - toolbar.topPadding + 4;
+    final order = await showGeneralDialog<_AlarmOrder>(
+      context: context,
+      useRootNavigator: false,
+      barrierColor: const Color(0x00000000),
+      barrierDismissible: true,
+      barrierLabel: '메뉴 닫기',
+      transitionDuration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
+      pageBuilder: (_, animation, secondaryAnimation) =>
+          _AlarmSortPopup(order: _order, top: top),
+    );
+    if (mounted && order != null) setState(() => _order = order);
   }
 
   int _alarmMinutes(OneUiTimeOfDay time) => time.hour * 60 + time.minute;
@@ -139,12 +177,13 @@ class _GalaxyClockDemoState extends State<GalaxyClockDemo> {
           label: '삭제',
           enabled: _alarms.isNotEmpty,
         ),
+        OneUiMenuItem(value: 'sort', label: '정렬', enabled: _alarms.length > 1),
         const OneUiMenuItem(value: 'add', label: '알람 추가'),
       ],
     );
     if (!mounted || action == null) return;
     final options = [
-      for (final (index, alarm) in _alarms.indexed)
+      for (final MapEntry(key: index, value: alarm) in _ordered)
         OneUiSelectionOption(
           value: index,
           label: alarm.title,
@@ -152,6 +191,8 @@ class _GalaxyClockDemoState extends State<GalaxyClockDemo> {
         ),
     ];
     switch (action) {
+      case 'sort':
+        await _sortAlarms();
       case 'add':
         await _editAlarm();
       case 'edit':
@@ -173,9 +214,8 @@ class _GalaxyClockDemoState extends State<GalaxyClockDemo> {
         );
         if (!mounted || indices == null || indices.isEmpty) return;
         setState(() {
-          for (final index
-              in indices.toList()..sort((a, b) => b.compareTo(a))) {
-            _alarms.removeAt(index);
+          for (final index in indices) {
+            _alarms.remove(index);
           }
         });
     }
@@ -370,27 +410,128 @@ class _GalaxyClockDemoState extends State<GalaxyClockDemo> {
 
   Widget _alarmList() {
     final theme = OneUiTheme.of(context);
+    final inset = OneUiSpacing.listDividerInsetOf(context);
+    final rows = _ordered;
+    Widget row(int index) {
+      final entry = rows[index];
+      return Stack(
+        children: [
+          OneUiListTile(
+            minHeight: 114,
+            padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 68, 8),
+            titleWidget: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  entry.value.title,
+                  style: OneUiTheme.withDeviceContrast(
+                    context,
+                    theme.textTheme.body.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
+                    ),
+                    text: entry.value.title,
+                  ),
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    entry.value.time.toString(),
+                    style: theme.textTheme.title.copyWith(
+                      fontSize: 40,
+                      fontWeight: FontWeight.w600,
+                      height: 1.08,
+                      color: entry.value.enabled
+                          ? Color(theme.isDark ? 0xFFFAFAFF : 0xFF010102)
+                          : Color(theme.isDark ? 0x66FAFAFF : 0x66010102),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            subtitleStyle: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
+            subtitle: entry.value.repeat.isEmpty
+                ? _alarmDay(entry.value)
+                : null,
+            subtitleWidget: entry.value.repeat.isEmpty
+                ? null
+                : _AlarmWeekdays(
+                    days: entry.value.repeat,
+                    enabled: entry.value.enabled,
+                  ),
+            onTap: () => _editAlarm(entry.key),
+          ),
+          // AlarmItemViewHolder pins the switch to the full row. The
+          // 18 dp end padding is part of the switch's touch target.
+          PositionedDirectional(
+            top: 0,
+            bottom: 0,
+            end: 0,
+            width: 50,
+            child: OneUiSwitch(
+              value: entry.value.enabled,
+              trackAlignment: AlignmentDirectional.centerStart,
+              activeColor: theme.isDark
+                  ? const Color(0xFF8587FE)
+                  : const Color(0xFF6060E6),
+              compact: true,
+              semanticsLabel: '${entry.value.title} 알람',
+              onChanged: (value) => setState(() {
+                final alarm = entry.value;
+                _alarms[entry.key] = (
+                  title: alarm.title,
+                  time: alarm.time,
+                  date: alarm.date,
+                  repeat: alarm.repeat,
+                  enabled: value,
+                  cues: alarm.cues,
+                  vibrate: alarm.vibrate,
+                );
+              }),
+            ),
+          ),
+          if (index < rows.length - 1)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: OneUiDivider(
+                  indent: inset,
+                  endIndent: inset,
+                  height: 1,
+                  thickness: 1,
+                  color: theme.isDark
+                      ? const Color(0xff3a3a3d)
+                      : const Color(0xffe4e4e7),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
     return OneUiCollapsingList(
+      adaptiveHeader: true,
+      compactActions: true,
+      compactActionEndInset: 6,
       bottomPadding: 88,
       title: '알람',
       expandedTitle: _MinuteBuilder(
-        builder: (context, now) => _AlarmSummary(alarms: _alarms, now: now),
+        builder: (context, now) =>
+            _AlarmSummary(alarms: _alarms.values.toList(), now: now),
       ),
-      actions: [
-        OneUiIconButton(
-          icon: OneUiIcons.add,
-          tooltip: '알람 추가',
-          size: 40,
-          onPressed: _editAlarm,
-        ),
-        OneUiIconButton(
-          key: _alarmMenu,
-          icon: OneUiIcons.moreVert,
-          tooltip: '알람 더보기',
-          size: 40,
-          onPressed: _manageAlarms,
-        ),
-      ],
+      actions: clockToolbarActions(
+        context,
+        addLabel: '알람 추가',
+        onAdd: _editAlarm,
+        moreLabel: '알람 더보기',
+        moreKey: _alarmMenu,
+        onMore: _manageAlarms,
+      ),
       children: [
         if (_alarms.isEmpty)
           const GalaxyEmpty(
@@ -400,79 +541,35 @@ class _GalaxyClockDemoState extends State<GalaxyClockDemo> {
           )
         else
           OneUiCardGroup(
+            // RoundedCornerRecyclerViewUtils fills each normal row once.
             color: theme.isDark
-                ? const Color(0xFFFAFAFF).withValues(alpha: .095)
-                : const Color(0xFFFFFFFF).withValues(alpha: .61),
-            dividerIndent: 16,
-            dividerEndIndent: 16,
+                ? const Color(0x993A3A3D)
+                : const Color(0xB3FCFCFF),
+            showDividers: false,
             children: [
-              for (final entry in _alarms.asMap().entries)
-                OneUiListTile(
-                  minHeight: 90,
-                  padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 14, 8),
-                  titleWidget: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        entry.value.title,
-                        style: OneUiTheme.withDeviceContrast(
-                          context,
-                          theme.textTheme.body.copyWith(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w400,
-                          ),
-                          text: entry.value.title,
-                        ),
+              if (_order == _AlarmOrder.custom)
+                ReorderableList(
+                  shrinkWrap: true,
+                  primary: false,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: rows.length,
+                  itemBuilder: (context, index) =>
+                      ReorderableDelayedDragStartListener(
+                        key: ValueKey(rows[index].key),
+                        index: index,
+                        child: row(index),
                       ),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          entry.value.time.toString(),
-                          style: theme.textTheme.title.copyWith(
-                            fontSize: 40,
-                            fontWeight: FontWeight.w600,
-                            height: 1.08,
-                            color: entry.value.enabled
-                                ? Color(theme.isDark ? 0xFFFAFAFF : 0xFF010102)
-                                : Color(theme.isDark ? 0x66FAFAFF : 0x66010102),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  subtitleStyle: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  subtitle: entry.value.repeat.isEmpty
-                      ? _alarmDay(entry.value)
-                      : null,
-                  subtitleWidget: entry.value.repeat.isEmpty
-                      ? null
-                      : _AlarmWeekdays(
-                          days: entry.value.repeat,
-                          enabled: entry.value.enabled,
-                        ),
-                  trailing: OneUiSwitch(
-                    value: entry.value.enabled,
-                    activeColor: const Color(0xFF5E5FE6),
-                    compact: true,
-                    semanticsLabel: '${entry.value.title} 알람',
-                    onChanged: (value) => setState(() {
-                      final alarm = entry.value;
-                      _alarms[entry.key] = (
-                        title: alarm.title,
-                        time: alarm.time,
-                        date: alarm.date,
-                        repeat: alarm.repeat,
-                        enabled: value,
-                        cues: alarm.cues,
-                        vibrate: alarm.vibrate,
-                      );
-                    }),
-                  ),
-                  onTap: () => _editAlarm(entry.key),
-                ),
+                  onReorderItem: (from, to) => setState(() {
+                    final moved = rows.removeAt(from);
+                    rows.insert(to, moved);
+                    _alarms
+                      ..clear()
+                      ..addEntries(rows);
+                  }),
+                )
+              else
+                for (var i = 0; i < rows.length; i++)
+                  KeyedSubtree(key: ValueKey(rows[i].key), child: row(i)),
             ],
           ),
       ],
@@ -481,6 +578,127 @@ class _GalaxyClockDemoState extends State<GalaxyClockDemo> {
 }
 
 const _week = ['월', '화', '수', '목', '금', '토', '일'];
+
+enum _AlarmOrder { time, custom }
+
+class _AlarmSortPopup extends StatelessWidget {
+  const _AlarmSortPopup({required this.order, required this.top});
+  final _AlarmOrder order;
+  final double top;
+  static const _tick = OneUiIconData(
+    name: 'ic_tw_dropdown_ic_check',
+    viewBoxWidth: 60,
+    viewBoxHeight: 60,
+    paths: [
+      'M57.8396,13.2829C56.9606,12.4039 55.5326,12.4069 54.6566,13.2859L25.3796,42.6559C25.1846,42.8449 24.9626,42.8749 24.8456,42.8749C24.7316,42.8749 24.5066,42.8449 24.3146,42.6559L5.3456,23.6269C4.4666,22.7449 3.0416,22.7449 2.1626,23.6209C1.2806,24.4999 1.2776,25.9249 2.1566,26.8039L21.1286,45.8329C22.1216,46.8289 23.4416,47.3749 24.8456,47.3749C26.2526,47.3749 27.5726,46.8289 28.5626,45.8329L57.8456,16.4659C58.7216,15.5839 58.7186,14.1589 57.8396,13.2829',
+    ],
+  );
+  @override
+  Widget build(BuildContext context) {
+    final theme = OneUiTheme.of(context);
+    final density = MediaQuery.devicePixelRatioOf(context);
+    final dark = theme.isDark;
+    final accent = dark ? const Color(0xff8587fe) : const Color(0xff6060e6);
+    final radius = BorderRadius.circular(26);
+    Widget option(_AlarmOrder value, String label) {
+      final selected = order == value;
+      return OneUiTappable(
+        semanticsSelected: selected,
+        onTap: () => Navigator.of(context).pop(value),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          child: Row(
+            children: [
+              Expanded(child: Text(label, style: theme.textTheme.subheading)),
+              const SizedBox(width: 16),
+              SizedBox.square(
+                dimension: 20,
+                child: selected
+                    ? OneUiIcon(_tick, size: 20, color: accent)
+                    : null,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final safe = MediaQuery.paddingOf(context);
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final y = top.clamp(
+          safe.top,
+          (bounds.maxHeight - safe.bottom - 112).clamp(
+            safe.top,
+            double.infinity,
+          ),
+        );
+        return Stack(
+          children: [
+            PositionedDirectional(
+              top: y,
+              end:
+                  10 +
+                  (Directionality.of(context) == TextDirection.ltr
+                      ? safe.right
+                      : safe.left),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: (bounds.maxWidth - safe.horizontal - 20).clamp(
+                    0,
+                    double.infinity,
+                  ),
+                  maxHeight: (bounds.maxHeight - y - safe.bottom - 3).clamp(
+                    0,
+                    double.infinity,
+                  ),
+                ),
+                child: Container(
+                  key: const ValueKey('alarm-sort-popup'),
+                  decoration: BoxDecoration(
+                    color: dark
+                        ? const Color(0xff252528)
+                        : const Color(0xfffcfcff),
+                    borderRadius: radius,
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0x24000000),
+                        blurRadius: 8 / density,
+                        offset: Offset(0, 4 / density),
+                      ),
+                    ],
+                  ),
+                  foregroundDecoration: BoxDecoration(
+                    borderRadius: radius,
+                    border: Border.all(
+                      color: dark
+                          ? const Color(0xff3a3a3d)
+                          : const Color(0xffdedee1),
+                      width: 2 / density,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: IntrinsicWidth(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          option(_AlarmOrder.time, '알람 시간순'),
+                          option(_AlarmOrder.custom, '직접 설정한 순서'),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
 
 class _AlarmWeekdays extends StatelessWidget {
   const _AlarmWeekdays({required this.days, required this.enabled});
@@ -498,30 +716,20 @@ class _AlarmWeekdays extends StatelessWidget {
       label: _repeatText(days),
       excludeSemantics: true,
       child: Wrap(
-        spacing: 4,
+        // alarm_alert_day_divider is a blank spacer between the labels.
+        // The Korean locale takes precedence over the sw321dp variant.
+        spacing: Localizations.localeOf(context).languageCode == 'ko'
+            ? 2
+            : MediaQuery.sizeOf(context).shortestSide >= 321
+            ? 5
+            : 2.5,
         children: [
           for (final day in const [6, 0, 1, 2, 3, 4, 5])
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox.square(
-                  dimension: 3,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: days.contains(day)
-                          ? (enabled ? accent : normal)
-                          : null,
-                    ),
-                  ),
-                ),
-                Text(
-                  _week[day],
-                  style: TextStyle(
-                    color: enabled && days.contains(day) ? accent : normal,
-                  ),
-                ),
-              ],
+            Text(
+              _week[day],
+              style: TextStyle(
+                color: enabled && days.contains(day) ? accent : normal,
+              ),
             ),
         ],
       ),
@@ -596,7 +804,7 @@ class _AlarmSummary extends StatelessWidget {
           ),
         ),
         if (next != null) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Text(
             '${next.month}월 ${next.day}일 (${_week[next.weekday - 1]}) '
             '${galaxyDigits(next.hour)}:${galaxyDigits(next.minute)}',
@@ -605,6 +813,9 @@ class _AlarmSummary extends StatelessWidget {
               fontWeight: FontWeight.w600,
               color: theme.colorScheme.onSurface.withValues(alpha: .64),
             ),
+          ),
+          SizedBox(
+            height: MediaQuery.sizeOf(context).shortestSide >= 600 ? 16 : 5,
           ),
         ],
       ],

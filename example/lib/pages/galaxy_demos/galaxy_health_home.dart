@@ -122,7 +122,7 @@ extension _HealthFavorites on _GalaxyHealthDemoState {
     }) => _DashboardTile(
       title: title,
       color: Color(tint),
-      background: CustomPaint(painter: _HealthPainter(art)),
+      background: _FavoriteArtwork(art),
       compact: art == _HealthArt.training,
       onTap:
           action ??
@@ -319,10 +319,14 @@ class _StepProgress extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 18),
-      const OneUiLinearProgressIndicator(
+      // StepHBarChart(context, 0), before the daily goal is met.
+      OneUiLinearProgressIndicator(
         value: 6420 / 8000,
         minHeight: 12,
-        color: Color(0xff64cb09),
+        color: Color(OneUiTheme.of(context).isDark ? 0xff46cd12 : 0xff3cb50d),
+        trackColor: Color(
+          OneUiTheme.of(context).isDark ? 0xff4d4d52 : 0xffededf0,
+        ),
         semanticsLabel: '걸음 목표',
       ),
     ],
@@ -494,9 +498,8 @@ class _HealthTipsState extends State<_HealthTips> {
     final end = Color(dark ? 0x0cffffff : 0x3dffffff);
     const clear = Color(0x00ffffff);
     return OneUiContainer(
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(79 / 3)),
-      ),
+      // home_wide_header_tile_glass_border and the recoil mask both use 26dp.
+      shape: _healthTopicCardShape,
       padding: EdgeInsets.zero,
       color: Color(dark ? 0x03ffffff : 0x0affffff),
       border: BorderSide(color: Color(dark ? 0x1affffff : 0x6bffffff)),

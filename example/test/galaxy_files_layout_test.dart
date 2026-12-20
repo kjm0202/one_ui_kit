@@ -6,10 +6,12 @@ import 'package:one_ui_kit_example/pages/galaxy_demos/galaxy_media.dart';
 Future<void> _openFiles(
   WidgetTester tester, {
   double width = 360,
+  double height = 780,
+  bool rtl = false,
   double scale = 1,
 }) async {
   tester.view.devicePixelRatio = 3;
-  tester.view.physicalSize = Size(width * 3, 2340);
+  tester.view.physicalSize = Size(width * 3, height * 3);
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     OneUiApp(
@@ -17,7 +19,10 @@ Future<void> _openFiles(
         builder: (context) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(scale)),
-          child: const GalaxyFilesDemo(),
+          child: Directionality(
+            textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+            child: const GalaxyFilesDemo(),
+          ),
         ),
       ),
     ),
@@ -26,6 +31,37 @@ Future<void> _openFiles(
 }
 
 void main() {
+  // HomeCategoryIconView uses CENTER_INSIDE for the intrinsic 24dp art.
+  final glyphs = find.descendant(
+    of: find.ancestor(of: find.text('다운로드'), matching: find.byType(OneUiCard)),
+    matching: find.byWidgetPredicate(
+      (w) =>
+          w is CustomPaint &&
+          w.size == const Size.square(24) &&
+          w.painter != null,
+    ),
+  );
+  testWidgets(
+    'home_category_item_land uses a 6dp panel inset and 8dp cell inset',
+    (tester) async {
+      await _openFiles(tester, width: 680, height: 360);
+      final panel = tester.getRect(
+        find.ancestor(of: find.text('다운로드'), matching: find.byType(OneUiCard)),
+      );
+      expect(glyphs, findsNWidgets(5));
+      final glyph = tester.getRect(glyphs.first);
+      expect(
+        glyph.center.dx - panel.left,
+        closeTo(6 + (panel.width - 12) / 6, .01),
+      );
+      expect(glyph.top - panel.top, closeTo(18 + 10, .01));
+      expect(
+        tester.getTopLeft(find.text('다운로드')).dy - glyph.bottom,
+        closeTo(8 + 10, .01),
+      );
+    },
+  );
+
   testWidgets('My Files portrait category labels align with the icon columns', (
     tester,
   ) async {
@@ -37,6 +73,11 @@ void main() {
     expect(tester.getSize(find.byType(OneUiTopAppBar)).height, 64);
     expect(panel.top, 66);
     expect(panel.height, 200);
+    expect(glyphs, findsNWidgets(5));
+    expect(
+      tester.getTopLeft(glyphs.first) - panel.topLeft,
+      const Offset(26, 26),
+    );
     for (final (row, label) in ['다운로드', '이미지', '동영상'].indexed) {
       final rect = tester.getRect(find.text(label));
       expect(rect.left, 84);
@@ -67,6 +108,37 @@ void main() {
     expect(tester.getTopLeft(find.text('38% 사용 중')).dx, title.left);
   });
 
+  for (final rtl in [false, true]) {
+    testWidgets(
+      'StorageGraphViewHolder aligns the 82x10 capsule under usage, rtl=$rtl',
+      (tester) async {
+        await _openFiles(tester, rtl: rtl);
+        final graph = find.byKey(const ValueKey('my-files-usage-graph'));
+        final rect = tester.getRect(graph);
+        final usage = tester.getRect(find.text('48 GB / 128 GB'));
+        expect(rect.size, const Size(82, 10));
+        expect(rect.top - usage.bottom, closeTo(3, .01));
+        expect(
+          rtl ? rect.left : rect.right,
+          closeTo(rtl ? usage.left : usage.right, .01),
+        );
+        final fill = find.descendant(of: graph, matching: find.byType(Opacity));
+        expect(tester.widget<Opacity>(fill).opacity, .7);
+        final bar = tester.getRect(fill);
+        expect(bar.width, 82 * 48 / 128);
+        expect(rtl ? bar.right : bar.left, rtl ? rect.right : rect.left);
+        final icon = tester.widget<OneUiIcon>(
+          find.byWidgetPredicate(
+            (w) =>
+                w is OneUiIcon &&
+                w.icon.name == 'home_internal_storage_myfiles',
+          ),
+        );
+        expect(icon.color, const Color(0xFF252528));
+        expect(icon.icon.strokePathIndices, [0]);
+      },
+    );
+  }
   testWidgets('My Files rows grow with larger text on narrow screens', (
     tester,
   ) async {

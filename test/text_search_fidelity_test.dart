@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +21,191 @@ Widget _host(
   ),
 );
 
+Future<void> _checkBottomClear(
+  WidgetTester tester,
+  Finder clear,
+  Color tint,
+  int backgroundAlpha,
+) async {
+  final glyph = find.descendant(
+    of: clear,
+    matching: find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.size == const Size.square(24),
+    ),
+  );
+  expect(tester.getSize(glyph), const Size.square(24));
+  final painter = tester.widget<CustomPaint>(glyph).painter!;
+  await tester.runAsync(() async {
+    final recorder = ui.PictureRecorder();
+    painter.paint(Canvas(recorder)..scale(3), const Size.square(24));
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(72, 72);
+    try {
+      final pixels = (await image.toByteData(
+        format: ui.ImageByteFormat.rawStraightRgba,
+      ))!;
+      int rgba(int x, int y) => pixels.getUint32(4 * (72 * y + x));
+      // sesl_ic_search_bottom_clear uses a 24dp plate and an inset 10dp X.
+      final ink = ((tint.toARGB32() & 0xffffff) << 8) | 0xff;
+      expect(rgba(36, 36), ink);
+      expect(rgba(24, 24), ink);
+      expect(rgba(36, 12) & 0xff, backgroundAlpha);
+      expect(rgba(18, 18) & 0xff, backgroundAlpha);
+      expect(rgba(0, 0), 0);
+    } finally {
+      image.dispose();
+      picture.dispose();
+    }
+  });
+}
+
 void main() {
+  for (final (direction, mode, tint, alpha) in const [
+    (TextDirection.ltr, OneUiThemeMode.light, Color(0xFF252528), 13),
+    (TextDirection.rtl, OneUiThemeMode.dark, Color(0xFFE9E9EC), 26),
+  ]) {
+    testWidgets('My Files swaps one bottom action in ${direction.name}', (
+      tester,
+    ) async {
+      var clears = 0;
+      var voices = 0;
+      final changes = <String>[];
+      await tester.pumpWidget(
+        OneUiApp(
+          themeMode: mode,
+          home: Directionality(
+            textDirection: direction,
+            child: Center(
+              child: SizedBox(
+                width: 340,
+                child: OneUiSearchBar(
+                  compact: true,
+                  actionStyle: OneUiSearchActionStyle.myFiles,
+                  trailing: const SizedBox.square(
+                    dimension: 36,
+                    child: Center(child: OneUiIcon(OneUiIcons.toolbarMore)),
+                  ),
+                  onClear: () => clears++,
+                  onVoicePressed: () => voices++,
+                  onChanged: changes.add,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final mic = find.bySemanticsLabel('Voice search');
+      final clear = find.bySemanticsLabel('Clear search');
+      final field = tester.getRect(find.byType(OneUiSearchBar));
+      final slot = tester.getRect(mic);
+      expect(slot.size, const Size.square(36));
+      expect(
+        slot.center - field.topLeft,
+        Offset(direction == TextDirection.ltr ? 272 : 68, 26),
+      );
+      expect(clear, findsNothing);
+      await tester.tap(mic);
+      expect(voices, 1);
+      await tester.enterText(find.byType(EditableText), ' ');
+      await tester.pumpAndSettle();
+      expect(mic, findsNothing);
+      expect(tester.getRect(clear), slot);
+      await _checkBottomClear(tester, clear, tint, alpha);
+      await tester.tap(clear);
+      await tester.pumpAndSettle();
+      expect(changes, [' ', '']);
+      expect(clears, 1);
+      expect(tester.getRect(mic), slot);
+      expect(tester.testTextInput.isVisible, isTrue);
+    });
+  }
+
+  // End gaps are relative to the visible 52dp plate. Messages combines a
+  // 5dp outer inset with the cancel button's 5dp margin. Contacts adds a
+  // 10dp button margin to the 2dp SESL end padding.
+  for (final (style, height, gap, darkInk) in const [
+    (OneUiSearchActionStyle.bottom, 52.0, 10.0, Color(0xffe9e9ec)),
+    (OneUiSearchActionStyle.contacts, 52.0, 12.0, Color(0xffeaeaeb)),
+    (OneUiSearchActionStyle.notes, 52.0, 2.0, Color(0xfffafaff)),
+    (OneUiSearchActionStyle.messages, 36.0, 10.0, Color(0xfffcfcff)),
+  ]) {
+    testWidgets('bottom clear geometry and ink for ${style.name}', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        OneUiApp(
+          themeMode: OneUiThemeMode.dark,
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Center(
+              child: SizedBox(
+                width: 340,
+                child: OneUiSearchBar(actionStyle: style, showVoiceIcon: false),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.enterText(find.byType(EditableText), 'A');
+      await tester.pumpAndSettle();
+      final clear = find.bySemanticsLabel('Clear search');
+      final plate = tester.getRect(find.byType(OneUiSearchBar));
+      final slot = tester.getRect(clear);
+      expect(slot.size, Size(36, height));
+      expect(slot.left - plate.left, gap);
+      expect(slot.center.dy, plate.center.dy);
+      await _checkBottomClear(tester, clear, darkInk, 26);
+      await tester.tap(clear);
+      await tester.pumpAndSettle();
+      expect(clear, findsNothing);
+      expect(find.bySemanticsLabel('Voice search'), findsNothing);
+    });
+  }
+
+  testWidgets('bottom search preserves an explicit icon tint', (tester) async {
+    const ink = Color(0xFF336633);
+    final query = TextEditingController(text: 'PDF');
+    addTearDown(query.dispose);
+    await tester.pumpWidget(
+      _host(
+        OneUiIconTheme(
+          data: const OneUiIconThemeData(color: ink),
+          child: OneUiSearchBar(
+            compact: true,
+            actionStyle: OneUiSearchActionStyle.myFiles,
+            controller: query,
+          ),
+        ),
+      ),
+    );
+    await _checkBottomClear(
+      tester,
+      find.bySemanticsLabel('Clear search'),
+      ink,
+      13,
+    );
+    query.clear();
+    await tester.pump();
+    expect(tester.widget<OneUiIcon>(find.byType(OneUiIcon)).color, ink);
+  });
+
+  testWidgets('only the compact home trigger uses the My Files microphone', (
+    tester,
+  ) async {
+    for (final (field, voice) in const [
+      (OneUiCollapsedSearch(compact: true), OneUiIcons.searchHomeVoice),
+      (OneUiCollapsedSearch(), OneUiIcons.mic),
+      (OneUiSearchBar(compact: true), OneUiIcons.searchVoice),
+      (OneUiSearchBar(), OneUiIcons.mic),
+    ]) {
+      await tester.pumpWidget(_host(field, direction: TextDirection.rtl));
+      expect(
+        find.byWidgetPredicate((w) => w is OneUiIcon && w.icon == voice),
+        findsOneWidget,
+      );
+    }
+  });
+
   testWidgets(
     'compact search announces the trigger once and names its actions',
     (tester) async {
@@ -179,13 +365,13 @@ void main() {
     );
     final track = find.byKey(const ValueKey('one-ui-collapsed-search-track'));
     await tester.pumpWidget(bar(false));
-    expect(tester.getSize(track), const Size(245, 52));
+    expect(tester.getSize(track), const Size(245, 53));
     await tester.pumpWidget(bar(true));
-    expect(tester.getSize(track), const Size(245, 52));
+    expect(tester.getSize(track), const Size(245, 53));
     await tester.pump(const Duration(milliseconds: 64));
     final moving = tester.getSize(track);
     expect(moving.width, closeTo(323.8, 1));
-    expect(moving.height, 52);
+    expect(moving.height, closeTo(53 - (moving.width - 245) / 115, .001));
     expect(focus.hasFocus, isTrue);
 
     await tester.pumpWidget(bar(false));

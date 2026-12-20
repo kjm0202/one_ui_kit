@@ -253,8 +253,8 @@ void main() {
       t.getCenter(_control('스톱워치')).dy - t.getCenter(_control('중지')).dy,
       closeTo(101, 2),
     );
-    expect(stopFill.a, lessThan(1));
-    expect(stopFill.r, greaterThan(stopFill.b));
+    // StopwatchButtonsKt uses the opaque stopwatch_stop_button_circle_bg.
+    expect(stopFill, const Color(0xFFF7D8D7));
     expect(stopFill, isNot(_actionFill(t, _control('랩'))));
     await t.pump(const Duration(milliseconds: 800));
     await t.tap(_control('랩'));
@@ -265,7 +265,8 @@ void main() {
     await t.pump(const Duration(milliseconds: 340));
     await _tap(t, _control('중지'));
     final latest = find.byKey(const ValueKey('lap-2'));
-    expect(_actionFill(t, _control('계속')), _actionFill(t, _control('초기화')));
+    expect(_actionFill(t, _control('계속')), const Color(0xFFC8C8F6));
+    expect(_actionFill(t, _control('초기화')).toARGB32(), 0xD6FFFFFF);
     expect(find.bySemanticsLabel(RegExp('랩 2, 최장 구간')), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('랩 1, 최단 구간')), findsOneWidget);
     final fields = find.descendant(of: latest, matching: find.byType(Text));
@@ -406,7 +407,8 @@ void main() {
     expect(t.getCenter(dial).dy, closeTo(258.33, .5));
     final pause = _control('일시정지');
     expect(t.getSize(pause), const Size.square(98));
-    expect(t.getCenter(pause).dx, closeTo(275, .5));
+    // TimerBtnView centers a 90dp spacer between two 98dp circles.
+    expect(t.getCenter(pause).dx, 274);
     expect(_actionFill(t, pause), isNot(_actionFill(t, _control('취소'))));
     await _tap(t, _control('알람'));
     await t.pump(const Duration(minutes: 15));

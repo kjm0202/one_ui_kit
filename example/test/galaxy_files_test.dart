@@ -44,6 +44,34 @@ Future<void> _back(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('My Files reuses the voice slot when a query is entered', (
+    tester,
+  ) async {
+    await _launch(tester);
+    await _tap(tester, _button('검색'));
+    final plate = tester.getRect(find.byType(OneUiSearchBar));
+    final voice = _button('음성 검색');
+    final clear = _button('검색어 지우기');
+    final menu = _button('더보기');
+    // S25 search_voice_btn [792,1152][900,1260] and search_more_btn
+    // [900,1152][1008,1260], relative to the 1020px plate starting at x=30.
+    final slot = tester.getRect(voice);
+    expect(slot.left - plate.left, closeTo((792 - 30) / 3, .01));
+    expect(slot.size, const Size.square(36));
+    expect(
+      plate.right - tester.getRect(menu).right,
+      closeTo((1050 - 1008) / 3, .01),
+    );
+    await tester.enterText(find.byType(EditableText), 'PDF');
+    await tester.pumpAndSettle();
+    expect(voice, findsNothing);
+    expect(tester.getRect(clear), slot);
+    expect(tester.getRect(menu).left, slot.right);
+    await _tap(tester, clear);
+    expect(tester.getRect(voice), slot);
+    expect(clear, findsNothing);
+  });
+
   testWidgets('search options control the lifetime of new local history', (
     tester,
   ) async {
@@ -101,7 +129,16 @@ void main() {
       expect(_row('회의록.pdf'), findsOneWidget);
       await _back(tester);
       await _tap(tester, _button('검색'));
-      await _tap(tester, _button('PDF 검색어 삭제'));
+      final recent = find.widgetWithText(OneUiChip, 'PDF');
+      final close = _button('PDF 검색어 삭제');
+      expect(tester.getSize(recent).height, 32);
+      expect(tester.getSize(close), const Size.square(32));
+      expect(tester.getRect(recent).right - tester.getCenter(close).dx, 16);
+      expect(
+        tester.getRect(find.text('PDF')).left - tester.getRect(recent).left,
+        16,
+      );
+      await _tap(tester, close);
       expect(find.text('최근 검색어가 없어요.'), findsOneWidget);
     },
   );
@@ -112,6 +149,14 @@ void main() {
       await _launch(tester);
       await _tap(tester, _button('검색'));
       await _tap(tester, find.text('필터'));
+      for (final label in ['설치 파일', '지난 7일']) {
+        final filter = find.widgetWithText(OneUiChip, label);
+        expect(tester.getSize(filter).height, 40);
+        expect(
+          tester.getRect(find.text(label)).left - tester.getRect(filter).left,
+          16,
+        );
+      }
       await _tap(tester, find.text('설치 파일'));
       expect(find.text('일치하는 파일이 없어요.'), findsOneWidget);
       await _tap(tester, find.text('설치 파일'));

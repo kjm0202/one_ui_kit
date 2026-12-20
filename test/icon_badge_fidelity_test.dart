@@ -33,13 +33,14 @@ Widget _host(
 );
 
 Future<({ByteData bytes, int width, int height})> _pixels(
-  WidgetTester tester,
-) async {
+  WidgetTester tester, {
+  int samples = 1,
+}) async {
   final boundary = tester.renderObject<RenderRepaintBoundary>(
     find.byKey(_captureKey),
   );
   return (await tester.runAsync(() async {
-    final image = boundary.toImageSync(pixelRatio: 3);
+    final image = boundary.toImageSync(pixelRatio: 3.0 * samples);
     try {
       return (
         bytes: (await image.toByteData(
@@ -221,30 +222,25 @@ void main() {
       for (final direction in TextDirection.values) {
         for (final MapEntry(key: icon, value: lines) in samples.entries) {
           await tester.pumpWidget(_host(OneUiIcon(icon), direction: direction));
-          final image = await _pixels(tester);
-          expect((image.width, image.height), (72, 72));
+          // Integrate each 3x reference pixel over a 4×4 grid. A single
+          // native sample at the edge of Messages' filter rounds differently
+          // in CanvasKit. This keeps the same rows, columns and tolerances.
+          const samples = 4;
+          final image = await _pixels(tester, samples: samples);
+          expect((image.width, image.height), (72 * samples, 72 * samples));
           for (final (axis, line, start, end, ink, center) in lines) {
             var area = 0.0;
             var moment = 0.0;
-            for (var i = start; i < end; i++) {
-              final (x, y) = axis == Axis.horizontal ? (i, line) : (line, i);
-              final opacity = _pixel(image, x, y).a;
-              area += opacity;
-              moment += (i + .5) * opacity;
+            for (var i = start * samples; i < end * samples; i++) {
+              for (var j = line * samples; j < (line + 1) * samples; j++) {
+                final (x, y) = axis == Axis.horizontal ? (i, j) : (j, i);
+                final opacity = _pixel(image, x, y).a / (samples * samples);
+                area += opacity;
+                moment += ((i + .5) / samples) * opacity;
+              }
             }
             final reason = '${icon.name} $direction $axis $line';
-            // CanvasKit gives both rounded ends of the microphone base
-            // half coverage (29.004 px total vs 29.145 on the VM).
-            final webVoiceBase =
-                kIsWeb &&
-                icon == OneUiIcons.searchVoice &&
-                axis == Axis.horizontal &&
-                line == 61;
-            expect(
-              area,
-              closeTo(ink, webVoiceBase ? .51 : .45),
-              reason: reason,
-            );
+            expect(area, closeTo(ink, .45), reason: reason);
             expect(moment / area, closeTo(center, .4), reason: reason);
           }
         }

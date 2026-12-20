@@ -111,7 +111,7 @@ void main() {
   });
 
   for (final (width, groupWidth) in [
-    (479.0, 372),
+    (479.0, 412),
     (480.0, 300),
     (672.0, 300),
     (673.0, 340),
@@ -128,7 +128,8 @@ void main() {
       final wheels = find.byType(OneUiWheelPicker);
       expect(
         t.getTopRight(wheels.last).dx - t.getTopLeft(wheels.first).dx,
-        closeTo(groupWidth, .01),
+        // The two 270-weight outer spacers are outside the wheels.
+        closeTo(groupWidth * 3960 / 4500, 1 / 3),
       );
     });
   }

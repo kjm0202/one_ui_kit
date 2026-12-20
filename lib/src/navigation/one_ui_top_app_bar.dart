@@ -252,13 +252,17 @@ class OneUiSliverAppBar extends StatelessWidget {
     this.preserveCollapseWhenFixed = false,
     this.controlsBelowHeader = false,
     this.compactActions = false,
+    this.compactActionEndInset = 12,
     this.topInset = 0,
     this.pinned = true,
     this.style = OneUiTopAppBarStyle.modern,
     this.hideTitleWhenScrolled = true,
     this.showGradientOverflow = true,
     this.stretch = true,
-  }) : assert(topInset >= 0 && topInset < double.infinity),
+  }) : assert(
+         compactActionEndInset >= 0 && compactActionEndInset < double.infinity,
+       ),
+       assert(topInset >= 0 && topInset < double.infinity),
        assert(collapsedHeight > 0 && collapsedHeight < double.infinity),
        assert(
          expandedHeight >= collapsedHeight && expandedHeight < double.infinity,
@@ -313,12 +317,19 @@ class OneUiSliverAppBar extends StatelessWidget {
   /// Places the toolbar below the expanded title, as in Galaxy Settings.
   /// The toolbar moves to the top edge as the viewing area collapses.
   /// The Settings controls keep a fixed size and fade in a shadow and tint.
+  /// An implied back button on its own occupies the first 60 dp. Its icon
+  /// and 48 dp background are inset 12 dp from the start edge.
   final bool controlsBelowHeader;
 
-  /// Groups 40 dp action slots with a trailing inset, as in World Clock.
+  /// Groups 40 dp action slots with a trailing inset. A [PreferredSize]
+  /// action can request a distinct touch size within the toolbar.
   /// Without a leading control, the title has a 28 dp content inset.
   /// Category toolbars already supply their own compact layout.
   final bool compactActions;
+
+  /// Extra space after the compact actions, inside the 10 dp page inset.
+  /// Clock uses 6 dp in addition to the page inset for a total of 16 dp.
+  final double compactActionEndInset;
 
   /// Space for a system bar above the title and controls. The background
   /// covers this area while the list scrolls underneath. Leave at zero if
@@ -550,6 +561,7 @@ class _AppBarHeaderDelegate extends SliverPersistentHeaderDelegate {
       leadingTitleGap: bar.controlsBelowHeader ? 0 : 10,
       viewingArea: bar.controlsBelowHeader,
       compactActions: bar.compactActions,
+      compactActionEndInset: bar.compactActionEndInset,
       controlsBackdrop: _controlsBackdrop,
       topInset: collapse >= 1 || !bar.controlsBelowHeader ? bar.topInset : 0,
     );
@@ -693,6 +705,7 @@ class _CompactBar extends StatelessWidget {
     this.leadingTitleGap = 10,
     this.viewingArea = false,
     this.compactActions = false,
+    this.compactActionEndInset = 12,
     required this.controlsBackdrop,
     this.topInset = 0,
   });
@@ -714,10 +727,14 @@ class _CompactBar extends StatelessWidget {
   final double leadingTitleGap;
   final bool viewingArea;
   final bool compactActions;
+
+  /// Extra space after the compact actions, inside the 10 dp page inset.
+  /// Clock uses 6 dp in addition to the page inset for a total of 16 dp.
+  final double compactActionEndInset;
   final BackdropKey controlsBackdrop;
   final double topInset;
 
-  Widget? _leading(BuildContext context) {
+  Widget? _leading(BuildContext context, EdgeInsetsGeometry? backInset) {
     if (leading != null) return leading;
     if (!automaticallyImplyLeading) return null;
     final navigator = Navigator.maybeOf(context);
@@ -731,6 +748,8 @@ class _CompactBar extends StatelessWidget {
             navigator?.maybePop();
           },
       borderRadius: OneUiRadius.pillBorder,
+      hitPadding: backInset ?? EdgeInsets.zero,
+      shape: backInset == null ? null : const CircleBorder(),
       semanticsLabel: 'Back',
       child: const Center(child: OneUiIcon(OneUiIcons.back)),
     );
@@ -741,11 +760,20 @@ class _CompactBar extends StatelessWidget {
     final theme = OneUiTheme.of(context);
     final glass = style == OneUiTopAppBarStyle.modern ? _unit(progress) : 0.0;
     final background = theme.colorScheme.background;
-    final lead = _leading(context);
     // A pinned category strip keeps the list visible through both controls.
     // Settings paints a solid approximation behind its isolated buttons.
     final categories = viewingArea && toolbarContent != null;
     final settings = viewingArea && !categories;
+    // Settings' toolbarNavigationButtonStyle uses a 60 dp minimum width
+    // and 12 dp start padding. Toolbar.onMeasure also shifts the recoil
+    // pivot and hotspot to the center of the remaining 48 dp.
+    final vertical = math.max(0.0, (height - 48) / 2);
+    final backInset =
+        settings && !compactActions && actions.isEmpty && leading == null
+        ? EdgeInsetsDirectional.only(start: 12, top: vertical, bottom: vertical)
+        : null;
+    final lead = _leading(context, backInset);
+    final settingsBack = backInset != null && lead != null;
     final backdropKey =
         !settings &&
             (glass > 0 || categories) &&
@@ -816,7 +844,9 @@ class _CompactBar extends StatelessWidget {
           ),
           Positioned.fill(
             child: Padding(
-              padding: padding,
+              padding: settingsBack
+                  ? const EdgeInsetsDirectional.only(end: 10)
+                  : padding,
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final count =
@@ -828,7 +858,9 @@ class _CompactBar extends StatelessWidget {
                       compactActions &&
                       toolbarContent == null &&
                       actions.isNotEmpty;
-                  final desiredSize = toolbarContent != null || compact
+                  final desiredSize = settingsBack
+                      ? 60.0
+                      : toolbarContent != null || compact
                       ? 40.0
                       : viewingArea
                       ? 50.0
@@ -839,20 +871,35 @@ class _CompactBar extends StatelessWidget {
                       ? math.min(4.0, constraints.maxWidth / 12)
                       : 0.0;
                   final extra = gap * 2;
+                  // A compact action can opt into a specific hit rectangle.
+                  // Regular buttons and leading controls retain the default.
+                  Size? requested(Widget action) {
+                    if (!compact || action is! PreferredSize) return null;
+                    final size = action.preferredSize;
+                    return size.isFinite && !size.isEmpty ? size : null;
+                  }
+
+                  final requestedWidth = compact
+                      ? actions.fold<double>(
+                          lead == null ? 0 : desiredSize,
+                          (width, action) =>
+                              width + (requested(action)?.width ?? desiredSize),
+                        )
+                      : count * desiredSize;
                   final trailingInset = compact
                       ? math.min(
-                          12.0,
-                          math.max(
-                            0.0,
-                            constraints.maxWidth - count * desiredSize,
-                          ),
+                          compactActionEndInset,
+                          math.max(0.0, constraints.maxWidth - requestedWidth),
                         )
                       : 0.0;
                   final available =
                       constraints.maxWidth - extra - gap - trailingInset;
+                  final scale = requestedWidth == 0
+                      ? 1.0
+                      : math.min(1.0, available / requestedWidth);
                   final slot = math.min(
-                    math.min(desiredSize, constraints.maxHeight),
-                    count == 0 ? desiredSize : available / count,
+                    desiredSize * scale,
+                    constraints.maxHeight,
                   );
                   Widget control(Widget child) => SizedBox(
                     width: slot,
@@ -861,6 +908,16 @@ class _CompactBar extends StatelessWidget {
                         : math.min(48, constraints.maxHeight),
                     child: Center(child: child),
                   );
+                  Widget actionSlot(Widget action) {
+                    final size = requested(action);
+                    if (size == null) return control(action);
+                    return SizedBox(
+                      width: size.width * scale,
+                      height: math.min(size.height, constraints.maxHeight),
+                      child: action,
+                    );
+                  }
+
                   return OneUiIconTheme.merge(
                     data: OneUiIconThemeData(
                       color: theme.colorScheme.onSurface,
@@ -874,7 +931,14 @@ class _CompactBar extends StatelessWidget {
                             settings: settings,
                             categories: categories,
                             backdropKey: backdropKey,
-                            child: control(lead),
+                            backgroundInset: backInset,
+                            child: settingsBack
+                                ? SizedBox(
+                                    width: desiredSize * scale,
+                                    height: height,
+                                    child: lead,
+                                  )
+                                : control(lead),
                           ),
                         Expanded(
                           child: toolbarContent != null
@@ -931,7 +995,7 @@ class _CompactBar extends StatelessWidget {
                               padding: EdgeInsetsDirectional.only(start: extra),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
-                                children: actions.map(control).toList(),
+                                children: actions.map(actionSlot).toList(),
                               ),
                             ),
                           ),
@@ -1034,6 +1098,7 @@ class _CompactTitle extends StatelessWidget {
 /// Keeps the control subtree mounted as the background appears and disappears.
 class _GlassControls extends StatelessWidget {
   const _GlassControls({
+    this.backgroundInset,
     required this.progress,
     required this.child,
     required this.settings,
@@ -1046,6 +1111,7 @@ class _GlassControls extends StatelessWidget {
   final bool settings;
   final bool categories;
   final BackdropKey? backdropKey;
+  final EdgeInsetsGeometry? backgroundInset;
 
   @override
   Widget build(BuildContext context) {
@@ -1075,16 +1141,18 @@ class _GlassControls extends StatelessWidget {
     // A transparent page must still show its real backdrop unfiltered.
     final keepFilter =
         categories && theme.blurEnabled && theme.colorScheme.background.a == 1;
-    final inset = settings ? 1.0 : 0.0;
+    final inset =
+        backgroundInset?.resolve(Directionality.of(context)) ??
+        EdgeInsets.all(settings ? 1 : 0);
     return Stack(
       alignment: Alignment.center,
       children: [
         if (progress > 0 || keepFilter)
           Positioned.fill(
-            left: inset,
-            right: inset,
-            top: inset,
-            bottom: inset,
+            left: inset.left,
+            right: inset.right,
+            top: inset.top,
+            bottom: inset.bottom,
             child: IgnorePointer(
               child: Opacity(
                 opacity: theme.blurEnabled ? 1 : progress,

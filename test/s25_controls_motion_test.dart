@@ -10,10 +10,11 @@ class _Trace extends TestRecordingCanvas {
   final circles = <({Offset center, double radius, double opacity})>[];
   final segments = <RRect>[];
   final ticks = <double>[];
+  final merged = <({double radius, double opacity})>[];
   double zoom = 1;
 
   @override
-  void scale(double sx, [double? sy]) => zoom = sx;
+  void scale(double sx, [double? sy]) => zoom *= sx;
 
   @override
   void drawCircle(Offset c, double radius, Paint paint) {
@@ -22,7 +23,16 @@ class _Trace extends TestRecordingCanvas {
 
   @override
   void drawPath(Path path, Paint paint) {
-    ticks.add(path.computeMetrics().first.length * zoom);
+    final shapes = path.computeMetrics().toList();
+    if (shapes.length == 2) {
+      // sesl_btn_check_to_on_025/026 draw the tick as a cutout in the disc.
+      expect(path.fillType, PathFillType.evenOdd);
+      expect(shapes.every((shape) => shape.isClosed), isTrue);
+      final bounds = path.getBounds();
+      expect(bounds.width, closeTo(bounds.height, 1e-4));
+      merged.add((radius: bounds.width * zoom / 2, opacity: paint.color.a));
+    }
+    ticks.add(shapes.first.length * zoom);
   }
 
   @override
@@ -176,14 +186,15 @@ void main() {
     expect(middle.ticks.single, inExclusiveRange(1, 9));
     await t.pump(const Duration(milliseconds: 150));
     final on = sample();
-    expect(on.circles.single.radius, 10);
+    expect(on.circles, isEmpty);
+    expect(on.merged.single.radius, closeTo(10, 1e-4));
     expect(on.ticks.single, greaterThan(middle.ticks.single));
     await show(false);
     await t.pump(const Duration(milliseconds: 90));
     final leaving = sample();
-    expect(leaving.circles.single.opacity, 1);
+    expect(leaving.merged.single.opacity, 1);
     expect(
-      leaving.circles.single.radius,
+      leaving.merged.single.radius,
       closeTo(8 + 2 * const Cubic(.1, 0, .12, 1).transform(60 / 150), 1e-5),
     );
     expect(leaving.ticks, isNotEmpty);
@@ -234,7 +245,7 @@ void main() {
     expect(diameter(), lessThan(size));
     await show(true, reduced: true);
     expect(diameter(), closeTo(10, .01));
-    expect(_trace(t, OneUiCheckbox).circles.single.radius, 10);
+    expect(_trace(t, OneUiCheckbox).merged.single.radius, closeTo(10, 1e-4));
     await show(false, reduced: true);
     expect(diameter(), 0);
   });

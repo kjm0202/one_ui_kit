@@ -71,7 +71,10 @@ void main() {
     await tester.tap(bluetooth);
     await tester.pumpAndSettle();
     expect(find.text('샘플 스마트워치'), findsNothing);
-    expect(groupRect.height - tester.getRect(group).height, 13);
+    expect(
+      groupRect.height - tester.getRect(group).height,
+      closeTo(40 / 3, .01),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -100,7 +103,7 @@ void main() {
       expect(
         tester.widget<OneUiContainer>(tipsCard).shape,
         const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(79 / 3)),
+          borderRadius: BorderRadius.all(Radius.circular(26)),
         ),
       );
       expect(

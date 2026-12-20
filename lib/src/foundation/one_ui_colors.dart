@@ -66,7 +66,8 @@ abstract final class OneUiColors {
   static const Color darkPressedOverlay = Color(0x33FFFFFF);
 
   /// Pointer hover highlight in the dark theme.
-  static const Color darkHoverOverlay = Color(0x0FFFFFFF);
+  /// SESL truncates 60% of the pressed alpha to a byte.
+  static const Color darkHoverOverlay = Color(0x1EFFFFFF);
 
   /// Dimming layer behind a modal surface in the dark theme.
   static const Color darkScrim = Color(0x8A000000);
@@ -117,7 +118,8 @@ abstract final class OneUiColors {
   static const Color lightPressedOverlay = Color(0x1A000000);
 
   /// Pointer hover highlight in the light theme.
-  static const Color lightHoverOverlay = Color(0x0A000000);
+  /// SESL truncates 60% of the pressed alpha to a byte.
+  static const Color lightHoverOverlay = Color(0x0F000000);
 
   /// Dimming layer behind a modal surface in the light theme.
   static const Color lightScrim = Color(0x66000000);

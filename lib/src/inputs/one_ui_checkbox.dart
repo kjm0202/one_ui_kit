@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../foundation/control_scope.dart';
 import '../foundation/foundation.dart';
+import '../icons/one_ui_icon_data.dart' show parseOneUiSvgPath;
 import 'choice_motion.dart';
 
 /// A circular controlled checkbox with optional indeterminate state.
@@ -76,7 +77,7 @@ class _OneUiCheckboxState extends State<OneUiCheckbox> {
                 child: ChoiceTransition(
                   selected: widget.value != false,
                   builder: (context, t, selecting) => CustomPaint(
-                    size: const Size.square(24),
+                    size: const Size.square(32),
                     painter: _CheckboxPainter(
                       t,
                       selecting,
@@ -87,7 +88,9 @@ class _OneUiCheckboxState extends State<OneUiCheckbox> {
                           : colors.brightness == Brightness.dark
                           ? const Color(0xFF636368)
                           : const Color(0xFFA3A3A7),
-                      colors.onPrimary,
+                      MediaQuery.highContrastOf(context) || widget.value == null
+                          ? colors.onPrimary
+                          : null,
                     ),
                   ),
                 ),
@@ -111,7 +114,30 @@ class _CheckboxPainter extends CustomPainter {
   );
   final double progress;
   final bool selecting, mixed;
-  final Color active, inactive, mark;
+  final Color active, inactive;
+  final Color? mark;
+
+  // sesl_btn_check_to_on_026, group s3s1 / s1p300. Normalize the .25
+  // optical margins once. Both the tick and the perimeter use the vector's
+  // cubic curves, and the inside stays transparent on any surface.
+  static final Path _checked = parseOneUiSvgPath(
+    'M61.86,32.052 '
+    'c -21.528, 21.594 -21.528, 21.594 -21.528, 21.594 '
+    'c-1.12,1.12 -2.604,1.735 -4.182,1.735 '
+    'c-1.581,0 -3.065,-0.616 -4.181,-1.734 '
+    'c -13.949, -13.992 -13.949, -13.992 -13.949, -13.992 '
+    'c-1.443,-1.447 -1.44,-3.79 0.007,-5.232 '
+    'c1.448,-1.444 3.791,-1.44 5.233,0.007 '
+    'c 12.89, 12.93 12.89, 12.93 12.89, 12.93 '
+    'c 20.47, -20.533 20.47, -20.533 20.47, -20.533 '
+    'c1.443,-1.448 3.785,-1.45 5.232,-0.007 '
+    'c1.447,1.442 1.451,3.785 0.008,5.232 z '
+    'M40,0 '
+    'c-22.065,0 -40,17.935 -40,40 '
+    'c0,22.064 17.935,40 40,40 '
+    'c22.063,0 40,-17.936 40,-40 '
+    'c0,-22.065 -17.937,-40 -40,-40 z',
+  )..fillType = PathFillType.evenOdd;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -154,6 +180,16 @@ class _CheckboxPainter extends CustomPainter {
           ..strokeWidth = 1.5,
       );
     }
+    if (mark == null && draw == 1 && fill == 1) {
+      canvas.translate(center.dx - 10, center.dy - 10);
+      canvas.scale(.25);
+      canvas.drawPath(_checked, Paint()..color = active);
+      canvas.restore();
+      return;
+    }
+    // Only the partially drawn check needs an isolated layer.
+    final cutout = mark == null && draw > 0;
+    if (cutout) canvas.saveLayer(Offset.zero & size, Paint());
     if (fill > 0) {
       canvas.drawCircle(
         center,
@@ -180,12 +216,14 @@ class _CheckboxPainter extends CustomPainter {
     canvas.drawPath(
       metric.extractPath(0, metric.length * draw),
       Paint()
-        ..color = mark
+        ..blendMode = cutout ? BlendMode.clear : BlendMode.srcOver
+        ..color = mark ?? const Color(0xFFFFFFFF)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.85
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
+    if (cutout) canvas.restore();
     canvas.restore();
   }
 

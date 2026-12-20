@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/widgets.dart';
 import 'package:one_ui_kit/one_ui_kit.dart';
 
@@ -95,6 +97,7 @@ class GalaxyScreen extends StatelessWidget {
     final content = list == null
         ? body!
         : OneUiCollapsingList(
+            adaptiveHeader: true,
             title: title,
             subtitle: headingSubtitle,
             expandedTitle: expandedTitle,
@@ -330,3 +333,98 @@ class GalaxyEmpty extends StatelessWidget {
 String galaxyDate(DateTime date) => '${date.year}년 ${date.month}월 ${date.day}일';
 
 String galaxyDigits(int value) => value.toString().padLeft(2, '0');
+
+/// The two apps share a 56dp target and elevation 4, but their source
+/// drawables have different viewports, paint styles and intrinsic sizes.
+class GalaxyComposeButton extends StatelessWidget {
+  const GalaxyComposeButton.messages({super.key, required this.onPressed})
+    : _notes = false;
+  const GalaxyComposeButton.notes({super.key, required this.onPressed})
+    : _notes = true;
+
+  final VoidCallback onPressed;
+  final bool _notes;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = OneUiTheme.of(context).isDark;
+    return OneUiTappable(
+      shape: const CircleBorder(),
+      semanticsLabel: _notes ? '노트 작성' : '메시지 작성',
+      onTap: onPressed,
+      child: PhysicalModel(
+        color: _notes
+            ? (dark ? const Color(0xFF3A3A3A) : const Color(0xFFFCFCFC))
+            : (dark ? const Color(0xFF3A3A3D) : const Color(0xFFFCFCFF)),
+        shape: BoxShape.circle,
+        elevation: 4,
+        child: CustomPaint(
+          size: const Size.square(56),
+          painter: _ComposeGlyph(_notes, dark),
+        ),
+      ),
+    );
+  }
+}
+
+class _ComposeGlyph extends CustomPainter {
+  const _ComposeGlyph(this.notes, this.dark);
+  final bool notes, dark;
+
+  // Messages fab_layout/fab: center the 28dp drawable, retaining the
+  // independent stroke widths for the speech bubble and plus sign.
+  static const _message = OneUiIconData(
+    name: 'orc_fab_ic_add',
+    viewBoxWidth: 26,
+    viewBoxHeight: 26,
+    paths: [
+      'M15.887,20.861C15.005,20.955 14.074,20.988 13.111,20.988C12.164,20.988 11.247,20.956 10.378,20.866C9.136,22.031 7.862,22.734 6.557,22.976C6.143,23.053 5.936,22.945 6.173,22.628L6.335,22.403C6.534,22.107 6.756,21.695 6.848,21.156C6.929,20.678 6.891,20.261 6.731,19.905C6.235,19.659 5.779,19.357 5.369,18.989C3.891,17.665 3,15.5 3,11.994C3,8.488 3.89,6.323 5.369,4.999C7.146,3.406 9.773,3.03 12.724,3.002L13.111,3C16.219,3 18.999,3.337 20.853,4.999C22.332,6.323 23.222,8.488 23.222,11.994C23.222,12.913 23.161,13.74 23.044,14.484',
+      'M18.944,20.023L24,20.023',
+      'M21.472,22.523L21.472,17.523',
+    ],
+  );
+  // Notes note_fab_selector draws this foreground across the whole button.
+  static const _note = OneUiIconData(
+    name: 'ic_fab',
+    viewBoxWidth: 56,
+    viewBoxHeight: 56,
+    paths: [
+      'M28.598,18.521C29.046,18.521 29.41,18.885 29.41,19.333C29.41,19.782 29.046,20.146 28.598,20.146H21.5C20.752,20.146 20.146,20.752 20.146,21.5V34.5C20.146,35.248 20.752,35.854 21.5,35.854H34.5C35.248,35.854 35.854,35.248 35.854,34.5V27.529C35.854,27.08 36.218,26.717 36.667,26.717C37.115,26.717 37.479,27.08 37.479,27.529V34.5C37.479,36.145 36.145,37.479 34.5,37.479H21.5C19.855,37.479 18.521,36.145 18.521,34.5V21.5C18.521,19.855 19.855,18.521 21.5,18.521H28.598Z',
+      'M35.357,24.153L29.252,30.225C29.052,30.423 28.804,30.567 28.533,30.644L24.963,31.649C24.878,31.673 24.788,31.674 24.702,31.652C24.437,31.582 24.278,31.31 24.348,31.045L25.29,27.454C25.365,27.168 25.515,26.908 25.724,26.7L31.844,20.615L35.357,24.153Z',
+      'M33.508,18.962C34.153,18.32 35.197,18.32 35.842,18.962L37.03,20.144C37.032,20.146 37.035,20.148 37.037,20.15C37.681,20.798 37.678,21.847 37.03,22.491L36.51,23.007L32.997,19.469L33.508,18.962Z',
+    ],
+  );
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint();
+    canvas.save();
+    canvas.scale(size.width / 56, size.height / 56);
+    if (notes) {
+      paint.shader = ui.Gradient.linear(
+        const Offset(21.704, 21.734),
+        const Offset(21.704, 34.366),
+        const [Color(0xFFFF4343), Color(0xFFDD0000)],
+      );
+      for (final path in _note.parsedPaths) {
+        canvas.drawPath(path, paint);
+      }
+    } else {
+      canvas.translate(14, 14);
+      canvas.scale(28 / 26);
+      paint
+        ..color = dark ? const Color(0xFFFAFAFF) : const Color(0xFF010102)
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      for (final (index, path) in _message.parsedPaths.indexed) {
+        canvas.drawPath(path, paint..strokeWidth = index == 0 ? 1.62 : 1.296);
+      }
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_ComposeGlyph oldDelegate) =>
+      oldDelegate.notes != notes || oldDelegate.dark != dark;
+}

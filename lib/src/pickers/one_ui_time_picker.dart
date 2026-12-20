@@ -9,6 +9,7 @@ import '../app/one_ui_fling.dart' show OneUiFling;
 import '../foundation/foundation.dart';
 import '../overlays/dialog_actions.dart';
 import 'picker_dialog.dart';
+import 'spinner_layout.dart';
 
 /// A time of day without a date, time zone, or Material dependency.
 @immutable
@@ -814,16 +815,23 @@ class _OneUiTimePickerState extends State<OneUiTimePicker> {
       constraints: const BoxConstraints(maxWidth: 412),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: widget._alarm ? null : colors.containerBackground,
-          borderRadius: BorderRadius.circular(28),
+          color: widget._alarm
+              ? null
+              : sesl
+              ? pickerSurface(colors)
+              : colors.containerBackground,
+          borderRadius: BorderRadius.circular(sesl ? 26 : 28),
         ),
         child: Padding(
           padding: sesl
               ? EdgeInsets.fromLTRB(
-                  20,
+                  0,
                   widget.title == null ? 18 : 20,
-                  20,
-                  hasFooter ? 20 : 16,
+                  0,
+                  hasFooter
+                      ? AlertSpacing.forWindow(MediaQuery.sizeOf(context))
+                            .actionsBottom
+                      : 16,
                 )
               : const EdgeInsets.all(20),
           child: DefaultTextStyle(
@@ -833,12 +841,15 @@ class _OneUiTimePickerState extends State<OneUiTimePicker> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (widget.title != null) ...[
-                  Text(
-                    widget.title!,
-                    style: sesl
-                        ? dialogHeading(theme)
-                        : theme.textTheme.heading,
-                    textAlign: TextAlign.center,
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: sesl ? 20 : 0),
+                    child: Text(
+                      widget.title!,
+                      style: sesl
+                          ? dialogHeading(theme)
+                          : theme.textTheme.heading,
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                   SizedBox(height: sesl ? 18 : 16),
                 ],
@@ -942,8 +953,33 @@ class _OneUiTimePickerState extends State<OneUiTimePicker> {
                                 );
                         }
 
+                        // sesl_time_picker_spinner and the non-dateTimeMode
+                        // branch of Clock's SeslTimePicker delegate (v1.j).
+                        final fullDay = widget.use24HourFormat;
+                        final outer = sesl
+                            ? spinnerShares(
+                                (constraints.maxWidth *
+                                        MediaQuery.devicePixelRatioOf(context))
+                                    .round(),
+                                fullDay
+                                    ? const [560, 3080, 560]
+                                    : widget.periodOnLeft
+                                    ? const [270, 1260, 2700, 270]
+                                    : const [270, 2700, 1260, 270],
+                              )
+                            : null;
+                        final inner = outer == null
+                            ? null
+                            : spinnerShares(
+                                outer[!fullDay && widget.periodOnLeft ? 2 : 1],
+                                fullDay
+                                    ? const [1260, 560, 1260]
+                                    : const [1260, 180, 1260],
+                              );
                         final period = Expanded(
-                          flex: 3,
+                          flex: outer == null || fullDay
+                              ? 3
+                              : outer[widget.periodOnLeft ? 1 : 2],
                           child: OneUiWheelPicker(
                             key: const ValueKey('one-ui-period-wheel'),
                             items: const ['am', 'pm'],
@@ -985,11 +1021,12 @@ class _OneUiTimePickerState extends State<OneUiTimePicker> {
                                 ),
                               Row(
                                 children: [
+                                  if (outer != null) Spacer(flex: outer.first),
                                   if (!widget.use24HourFormat &&
                                       widget.periodOnLeft)
                                     period,
                                   Expanded(
-                                    flex: 4,
+                                    flex: inner?.first ?? 4,
                                     child: timeWheel(
                                       key: ValueKey(
                                         'one-ui-hour-wheel-${widget.use24HourFormat}',
@@ -1040,21 +1077,26 @@ class _OneUiTimePickerState extends State<OneUiTimePicker> {
                                         ),
                                       ),
                                     )
-                                  else if (sesl)
-                                    const Padding(
-                                      padding: EdgeInsets.only(bottom: 6),
-                                      child: Text(
-                                        ':',
-                                        style: TextStyle(
-                                          fontSize: 32,
-                                          fontWeight: FontWeight.w400,
+                                  else if (inner != null)
+                                    Expanded(
+                                      flex: inner[1],
+                                      child: const Center(
+                                        child: Padding(
+                                          padding: EdgeInsets.only(bottom: 6),
+                                          child: Text(
+                                            ':',
+                                            style: TextStyle(
+                                              fontSize: 32,
+                                              fontWeight: FontWeight.w400,
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     )
                                   else
                                     Text(':', style: digits),
                                   Expanded(
-                                    flex: 4,
+                                    flex: inner?.last ?? 4,
                                     child: timeWheel(
                                       key: ValueKey(
                                         'one-ui-minute-wheel-${widget.minuteInterval}',
@@ -1074,6 +1116,7 @@ class _OneUiTimePickerState extends State<OneUiTimePicker> {
                                   if (!widget.use24HourFormat &&
                                       !widget.periodOnLeft)
                                     period,
+                                  if (outer != null) Spacer(flex: outer.last),
                                 ],
                               ),
                             ],
@@ -1085,20 +1128,24 @@ class _OneUiTimePickerState extends State<OneUiTimePicker> {
                 ),
                 if (hasFooter) ...[
                   SizedBox(height: sesl ? 16 : 20),
-                  DialogActions(
-                    horizontalMinHeight: 44,
-                    actions: [
-                      OneUiDialogAction(
-                        label: widget.cancelLabel,
-                        onPressed: widget.onCancel,
-                      ),
-                      OneUiDialogAction(
-                        label: widget.doneLabel,
-                        onPressed: widget.onDone == null
-                            ? null
-                            : () => widget.onDone!(_time),
-                      ),
-                    ],
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: sesl ? 24 : 0),
+                    child: DialogActions(
+                      sesl: sesl,
+                      horizontalMinHeight: sesl ? 36 : 44,
+                      actions: [
+                        OneUiDialogAction(
+                          label: widget.cancelLabel,
+                          onPressed: widget.onCancel,
+                        ),
+                        OneUiDialogAction(
+                          label: widget.doneLabel,
+                          onPressed: widget.onDone == null
+                              ? null
+                              : () => widget.onDone!(_time),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ],

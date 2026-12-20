@@ -39,6 +39,7 @@ class OneUiSwitch extends StatefulWidget {
     this.activeColor,
     this.inactiveColor,
     this.compact = false,
+    this.trackAlignment = Alignment.center,
     this.semanticsLabel,
     this.focusNode,
     this.autofocus = false,
@@ -57,8 +58,14 @@ class OneUiSwitch extends StatefulWidget {
   /// Track color override when off.
   final Color? inactiveColor;
 
-  /// Uses the Galaxy Clock thumb compression motion on the SESL track.
+  /// Retained for compatibility. Both sizes use the SESL thumb compression.
   final bool compact;
+
+  /// Aligns the 32×20 track inside the switch's full touch target.
+  ///
+  /// Defaults to [Alignment.center]. Use [AlignmentDirectional.centerStart]
+  /// to anchor the track to the leading edge in both LTR and RTL layouts.
+  final AlignmentGeometry trackAlignment;
 
   /// Accessible name of the setting controlled by this switch.
   final String? semanticsLabel;
@@ -256,62 +263,25 @@ class _OneUiSwitchState extends State<OneUiSwitch>
             child: SizedBox(
               width: 50,
               height: 44,
-              child: Center(
+              child: Align(
+                alignment: widget.trackAlignment,
                 child: AnimatedBuilder(
                   animation: _position,
                   builder: (context, _) {
-                    final thumbLayers = Stack(
-                      clipBehavior: Clip.none,
-                      fit: StackFit.expand,
-                      children: [
-                        if (!disabled)
-                          Positioned.fill(
-                            left: -2,
-                            right: -2,
-                            top: -2,
-                            bottom: -2,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                borderRadius: OneUiRadius.pillBorder,
-                                border: Border.all(
-                                  width: 2,
-                                  color: Color.lerp(
-                                    dark
-                                        ? const Color(0xFF8F8F8F)
-                                        : const Color(0xFF8C8C8C),
-                                    active,
-                                    _position.value,
-                                  )!,
-                                ),
-                              ),
-                            ),
-                          ),
-                        DecoratedBox(decoration: thumb),
-                      ],
+                    // sesl_switchthumb(_off) keeps its outer layer at zero
+                    // alpha. Only the separate *_for_theme selector paints it.
+                    final thumbWidget = AnimatedScale(
+                      scale: press ? .8 : 1,
+                      duration: OneUiMotion.resolveDuration(
+                        context,
+                        const Duration(milliseconds: 200),
+                      ),
+                      curve: const Cubic(.4, 0, .6, 1),
+                      child: SizedBox.square(
+                        dimension: thumbSize,
+                        child: DecoratedBox(decoration: thumb),
+                      ),
                     );
-                    final thumbWidget = widget.compact
-                        ? AnimatedScale(
-                            scale: press ? .8 : 1,
-                            duration: OneUiMotion.resolveDuration(
-                              context,
-                              const Duration(milliseconds: 200),
-                            ),
-                            curve: Curves.easeInOut,
-                            child: SizedBox.square(
-                              dimension: thumbSize,
-                              child: thumbLayers,
-                            ),
-                          )
-                        : AnimatedContainer(
-                            duration: OneUiMotion.resolveDuration(
-                              context,
-                              OneUiMotion.fast,
-                            ),
-                            curve: OneUiMotion.standard,
-                            width: press ? thumbSize + 3 : thumbSize,
-                            height: thumbSize,
-                            child: thumbLayers,
-                          );
                     return AnimatedContainer(
                       duration: _dragging
                           ? Duration.zero

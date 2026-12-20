@@ -38,7 +38,7 @@ class OneUiNoteCard extends StatelessWidget {
   /// Nominal width of the preview.
   final double width;
 
-  /// Preview background; defaults to the theme container background.
+  /// Preview background. Square previews use the Notes grid surface by default.
   final Color? backgroundColor;
 
   /// Invoked when the card is tapped or activated with the keyboard.
@@ -57,6 +57,34 @@ class OneUiNoteCard extends StatelessWidget {
     const previewRadius = BorderRadius.all(Radius.circular(12));
     final largeText =
         MediaQuery.textScalerOf(context).scale(titleSize) >= titleSize * 1.5;
+    final defaultContainer = theme.isDark
+        ? OneUiColors.darkContainerBackground
+        : OneUiColors.lightContainerBackground;
+    final useGridColor =
+        squarePreview &&
+        !highContrast &&
+        colors.containerBackground == defaultContainer;
+    final preview = useGridColor
+        ? Color(theme.isDark ? 0xFF171717 : 0xFFFCFCFC)
+        : colors.containerBackground;
+    // notes_grid_item measures title and extra relative to the cell.
+    // The cover already excludes 5 dp of cell margin at both edges.
+    Widget gridLine(Widget child, {bool extra = false}) {
+      if (!squarePreview) return child;
+      final inset = extra
+          ? 4.0
+          : MediaQuery.sizeOf(context).shortestSide >= 600
+          ? 11.0
+          : 8.0;
+      return Padding(
+        padding: EdgeInsets.symmetric(horizontal: inset),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 20),
+          child: Center(heightFactor: 1, child: child),
+        ),
+      );
+    }
+
     Widget card = SizedBox(
       width: width,
       child: Column(
@@ -68,57 +96,63 @@ class OneUiNoteCard extends StatelessWidget {
             child: OneUiClipSquircle(
               borderRadius: previewRadius,
               child: ColoredBox(
-                color: backgroundColor ?? colors.containerBackground,
+                color: backgroundColor ?? preview,
                 child: cover,
               ),
             ),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: squarePreview ? 8 : 6),
           ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
+            // Keep the measured S25 row pitch including whitespace below the date.
+            constraints: BoxConstraints(minHeight: squarePreview ? 50 : 52),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+              padding: EdgeInsets.symmetric(vertical: squarePreview ? 0 : 4),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: squarePreview
                     ? CrossAxisAlignment.center
                     : CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    textAlign: squarePreview
-                        ? TextAlign.center
-                        : TextAlign.start,
-                    maxLines: largeText ? 2 : 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.subheadingEmphasised.copyWith(
-                      fontSize: titleSize,
-                      height: (titleSize + 4) / titleSize,
-                      color: highContrast
-                          ? colors.onSurface
-                          : theme.isDark
-                          ? const Color(0xFFFCFCFF)
-                          : const Color(0xFF010102),
-                    ),
-                  ),
-                  if (supportingText != null) ...[
-                    const SizedBox(height: 2),
+                  gridLine(
                     Text(
-                      supportingText,
+                      title,
                       textAlign: squarePreview
                           ? TextAlign.center
                           : TextAlign.start,
-                      maxLines: 1,
+                      maxLines: largeText ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.body.copyWith(
-                        fontSize: squarePreview ? 11 : 14,
-                        height: squarePreview ? 19 / 11 : 19 / 14,
+                      style: theme.textTheme.subheadingEmphasised.copyWith(
+                        fontSize: titleSize,
+                        height: (titleSize + 4) / titleSize,
                         color: highContrast
-                            ? colors.onSurfaceVariant
+                            ? colors.onSurface
                             : theme.isDark
-                            ? const Color(0xFF99999E)
-                            : const Color(0xFF848487),
+                            ? const Color(0xFFFCFCFF)
+                            : const Color(0xFF010102),
                       ),
+                    ),
+                  ),
+                  if (supportingText != null) ...[
+                    SizedBox(height: squarePreview ? 1 : 2),
+                    gridLine(
+                      Text(
+                        supportingText,
+                        textAlign: squarePreview
+                            ? TextAlign.center
+                            : TextAlign.start,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.body.copyWith(
+                          fontSize: squarePreview ? 11 : 14,
+                          height: squarePreview ? 19 / 11 : 19 / 14,
+                          color: highContrast
+                              ? colors.onSurfaceVariant
+                              : theme.isDark
+                              ? const Color(0xFF99999E)
+                              : const Color(0xFF848487),
+                        ),
+                      ),
+                      extra: true,
                     ),
                   ],
                 ],

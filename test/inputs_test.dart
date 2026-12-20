@@ -177,7 +177,9 @@ void main() {
       expect(value, isTrue);
       final thumb = find.descendant(
         of: find.byType(OneUiSwitch),
-        matching: find.byType(Align),
+        matching: find.byWidgetPredicate(
+          (w) => w is Align && w.alignment is AlignmentDirectional,
+        ),
       );
       expect(
         tester.widget<Align>(thumb).alignment.resolve(TextDirection.ltr).x,
@@ -230,7 +232,9 @@ void main() {
           final control = find.byKey(switchKey);
           final thumb = find.descendant(
             of: control,
-            matching: find.byType(Align),
+            matching: find.byWidgetPredicate(
+              (w) => w is Align && w.alignment is AlignmentDirectional,
+            ),
           );
           double position() {
             final x = tester

@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import '../foundation/foundation.dart';
 import '../icons/icons.dart';
 import '../overlays/one_ui_dialog.dart';
+import 'spinner_layout.dart';
 
 const _selectionColor = Color(0xFF7575FE);
 const _calendarFadeIn = Cubic(1 / 3, 0, 2 / 3, 1 / 3);
@@ -671,6 +672,7 @@ class _DateCalendarState extends State<_DateCalendar> {
                         mainAxisSize: MainAxisSize.min,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
+                          const SizedBox(width: 8),
                           Flexible(
                             child: Transform.translate(
                               offset: const Offset(0, 1 / 3),
@@ -689,14 +691,11 @@ class _DateCalendarState extends State<_DateCalendar> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 6.25),
-                          CustomPaint(
-                            size: const Size(9, 7),
-                            painter: _CalendarCaret(
-                              pointsUp: spinnerDate != null,
-                              color: _weekdayColor(theme, 1),
-                            ),
+                          _CalendarCaret(
+                            pointsUp: spinning,
+                            color: _weekdayColor(theme, 1),
                           ),
+                          const SizedBox(width: 2),
                         ],
                       ),
                     ),
@@ -1078,18 +1077,48 @@ class _CalendarArrow extends StatelessWidget {
   });
 
   // sesl_date_picker_next and sesl_date_picker_prev share an 8 × 14 dp frame.
-  static const chevron = OneUiIconData(
-    name: 'Calendar month',
+  static const next = OneUiIconData(
+    name: 'Calendar next',
+    fillEvenOdd: true,
     viewBoxWidth: 8,
     viewBoxHeight: 14,
     paths: [
-      'M1.83 2.09L5.725 5.934C6.32 6.523 6.32 7.477 5.725 8.066L1.83 11.91',
+      'M1.03,1.293'
+          'C0.593,1.735 0.597,2.447 1.039,2.884'
+          'L4.934,6.733'
+          'C5.082,6.88 5.082,7.12 4.934,7.267'
+          'L1.039,11.116'
+          'C0.597,11.553 0.593,12.265 1.03,12.707'
+          'C1.467,13.149 2.179,13.153 2.621,12.716'
+          'L6.515,8.867'
+          'C7.555,7.839 7.555,6.161 6.515,5.133'
+          'L2.621,1.284'
+          'C2.179,0.847 1.467,0.851 1.03,1.293'
+          'Z',
     ],
-    strokePathIndices: [0],
-    strokeWidth: 2.25,
     matchTextDirection: true,
   );
-
+  static const previous = OneUiIconData(
+    name: 'Calendar prev',
+    fillEvenOdd: true,
+    viewBoxWidth: 8,
+    viewBoxHeight: 14,
+    paths: [
+      'M6.97,1.293'
+          'C7.407,1.735 7.403,2.447 6.961,2.884'
+          'L3.066,6.733'
+          'C2.918,6.88 2.918,7.12 3.066,7.267'
+          'L6.961,11.116'
+          'C7.403,11.553 7.407,12.265 6.97,12.707'
+          'C6.533,13.149 5.821,13.153 5.379,12.716'
+          'L1.485,8.867'
+          'C0.445,7.839 0.445,6.16 1.485,5.133'
+          'L5.379,1.284'
+          'C5.821,0.847 6.533,0.851 6.97,1.293'
+          'Z',
+    ],
+    matchTextDirection: true,
+  );
   final double size;
   final bool forward;
   final String label;
@@ -1106,15 +1135,12 @@ class _CalendarArrow extends StatelessWidget {
       child: SizedBox.square(
         dimension: size,
         child: Center(
-          child: RotatedBox(
-            quarterTurns: forward ? 0 : 2,
-            child: SizedBox(
-              width: chevron.viewBoxWidth,
-              height: chevron.viewBoxHeight,
-              child: OneUiIcon(
-                chevron,
-                color: onTap == null ? color.withValues(alpha: .42) : color,
-              ),
+          child: SizedBox(
+            width: 8,
+            height: 14,
+            child: OneUiIcon(
+              forward ? next : previous,
+              color: onTap == null ? color.withValues(alpha: .4) : color,
             ),
           ),
         ),
@@ -1238,35 +1264,39 @@ class _DateCell extends StatelessWidget {
   }
 }
 
-class _CalendarCaret extends CustomPainter {
+class _CalendarCaret extends StatelessWidget {
   const _CalendarCaret({required this.pointsUp, required this.color});
-
   final bool pointsUp;
   final Color color;
-
+  static const caret = OneUiIconData(
+    name: 'Calendar header_spinner',
+    fillEvenOdd: true,
+    viewBoxWidth: 22,
+    viewBoxHeight: 24,
+    paths: [
+      'M10.545,14.59'
+          'L6.811,9.572'
+          'C6.532,9.198 6.799,8.667 7.265,8.667'
+          'L14.734,8.667'
+          'C15.201,8.667 15.468,9.198 15.189,9.572'
+          'L11.455,14.59'
+          'C11.228,14.895 10.772,14.895 10.545,14.59',
+    ],
+  );
   @override
-  void paint(Canvas canvas, Size size) {
-    final base = pointsUp ? size.height - .5 : .5;
-    final tip = pointsUp ? 1.0 : size.height - 1;
-    final path = Path()
-      ..moveTo(.75, base)
-      ..lineTo(size.width - .75, base)
-      ..lineTo(size.width / 2, tip)
-      ..close();
-    final paint = Paint()..color = color;
-    canvas.drawPath(path, paint);
-    canvas.drawPath(
-      path,
-      paint
-        ..style = PaintingStyle.stroke
-        ..strokeJoin = StrokeJoin.round
-        ..strokeWidth = 1,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_CalendarCaret oldDelegate) =>
-      color != oldDelegate.color || pointsUp != oldDelegate.pointsUp;
+  Widget build(BuildContext context) => AnimatedRotation(
+    turns: pointsUp ? -.5 : 0,
+    duration: OneUiMotion.resolveDuration(
+      context,
+      const Duration(milliseconds: 350),
+    ),
+    curve: const Cubic(.22, .25, 0, 1),
+    child: SizedBox(
+      width: 22,
+      height: 24,
+      child: OneUiIcon(caret, color: color),
+    ),
+  );
 }
 
 class _CalendarDateWheels extends StatelessWidget {
@@ -1323,15 +1353,31 @@ class _CalendarDateWheels extends StatelessWidget {
       itemLabel: strings.dayLabel,
       onChanged: (value) => onChanged(day: value),
     );
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 22.33, end: 12.33),
-      child: Row(
-        children: [
-          for (final wheel
-              in (strings.isKorean ? [year, month, day] : [month, day, year]))
-            Expanded(flex: wheel == day ? 90 : 100, child: wheel),
-        ],
-      ),
+    // The calendar excludes the 15dp margins on both sides. The
+    // spinner weights in sesl_date_picker_spinner include those margins.
+    final yearFirst = strings.isKorean;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth + 30;
+        final density = MediaQuery.devicePixelRatioOf(context);
+        final wheels = yearFirst ? [year, month, day] : [month, day, year];
+        final shares = spinnerShares(
+          (width * density).round(),
+          yearFirst ? const [11, 28, 28, 25, 8] : const [8, 28, 25, 28, 11],
+        );
+        return Padding(
+          padding: EdgeInsetsDirectional.only(
+            start: math.max(0, shares.first / density - 15),
+            end: math.max(0, shares.last / density - 15),
+          ),
+          child: Row(
+            children: [
+              for (final (i, wheel) in wheels.indexed)
+                Expanded(flex: shares[i + 1], child: wheel),
+            ],
+          ),
+        );
+      },
     );
   }
 }

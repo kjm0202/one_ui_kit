@@ -9,6 +9,9 @@ List<double>? _evenStops(int count) => count == 2
 extension _HealthDiscover on _GalaxyHealthDemoState {
   Widget _discover(EdgeInsets insets) {
     final theme = OneUiTheme.of(context);
+    // layout-w300dp uses fixed 70dp previews. The base layout shares the
+    // remaining space after four 18dp spacers equally among the previews.
+    final fixedPreviews = MediaQuery.sizeOf(context).width >= 300;
     final section = theme.textTheme.subheadingEmphasised.copyWith(
       fontSize: 16,
       height: 22 / 16,
@@ -76,19 +79,16 @@ extension _HealthDiscover on _GalaxyHealthDemoState {
         _ServiceCard(
           painter: const _MistFlowerPainter(),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(7, 24, 7, 18),
+            padding: const EdgeInsets.only(top: 24, bottom: 18),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: 246,
-                  minHeight: 238,
-                ),
+                constraints: const BoxConstraints(minHeight: 238),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Padding(
-                      padding: EdgeInsets.only(bottom: 16),
+                      padding: EdgeInsets.fromLTRB(47, 0, 47, 16),
                       child: _DiscoverHeading(
                         title: '편안하게 쉬어 볼까요?',
                         description: '짧은 명상으로 마음을 가라앉히고\n오늘 하루를 정리해 보세요.',
@@ -97,36 +97,50 @@ extension _HealthDiscover on _GalaxyHealthDemoState {
                     ),
                     Column(
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            for (final (i, name) in const [
-                              '깊은 휴식',
-                              '고요한 밤',
-                              '아침 햇살',
-                            ].indexed)
-                              Flexible(
-                                child: _MindPreview(
-                                  index: i,
-                                  name: name,
-                                  onTap: () => _showInfo(
-                                    name,
-                                    i < 2 ? '잠금 표시가 있는 명상은 미리보기만 제공해요.' : '어깨에 힘을 빼고 눈을 감아 보세요. 편안하게 숨을 들이쉬고 천천히 내쉬세요.',
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: fixedPreviews ? 0 : 18,
+                          ),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: fixedPreviews ? 246 : double.infinity,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (final (i, name) in const [
+                                  '깊은 휴식',
+                                  '고요한 밤',
+                                  '아침 햇살',
+                                ].indexed) ...[
+                                  if (i > 0) const SizedBox(width: 18),
+                                  Expanded(
+                                    child: _MindPreview(
+                                      index: i,
+                                      name: name,
+                                      onTap: () => _showInfo(
+                                        name,
+                                        i < 2 ? '잠금 표시가 있는 명상은 미리보기만 제공해요.' : '어깨에 힘을 빼고 눈을 감아 보세요. 편안하게 숨을 들이쉬고 천천히 내쉬세요.',
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                          ],
+                                ],
+                              ],
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 18),
-                        const Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: Text(
-                            '마음챙김',
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 4 / 3,
-                              fontWeight: FontWeight.w600,
+                        const Padding(
+                          padding: EdgeInsetsDirectional.only(end: 46.69),
+                          child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Text(
+                              '마음챙김',
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 4 / 3,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ),
@@ -166,7 +180,7 @@ extension _HealthDiscover on _GalaxyHealthDemoState {
         ),
         LayoutBuilder(
           builder: (context, constraints) {
-            final width = math.max(1.0, constraints.maxWidth - 30);
+            final width = (constraints.maxWidth - 30).clamp(1.0, 310.0);
             return SingleChildScrollView(
               key: const PageStorageKey('health-event-strip'),
               scrollDirection: Axis.horizontal,
@@ -332,49 +346,46 @@ class _MindPreview extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 70,
-    child: OneUiTappable(
-      onTap: onTap,
-      semanticsLabel: index < 2 ? '$name, 잠김' : name,
-      child: ExcludeSemantics(
-        child: Column(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: _HealthArtwork(
-                  painter: _MindScenePainter(index),
-                  child: index < 2
-                      ? const Align(
-                          alignment: AlignmentDirectional.bottomEnd,
-                          child: Padding(
-                            padding: EdgeInsets.all(6),
-                            child: OneUiIcon(
-                              OneUiIcons.lock,
-                              color: Color(0xffffffff),
-                              size: 16,
-                            ),
+  Widget build(BuildContext context) => OneUiTappable(
+    onTap: onTap,
+    semanticsLabel: index < 2 ? '$name, 잠김' : name,
+    child: ExcludeSemantics(
+      child: Column(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: _HealthArtwork(
+                painter: _MindScenePainter(index),
+                child: index < 2
+                    ? const Align(
+                        alignment: AlignmentDirectional.bottomEnd,
+                        child: Padding(
+                          padding: EdgeInsets.all(6),
+                          child: OneUiIcon(
+                            OneUiIcons.lock,
+                            color: Color(0xffffffff),
+                            size: 16,
                           ),
-                        )
-                      : null,
-                ),
+                        ),
+                      )
+                    : null,
               ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              name,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 11,
-                height: 46 / 33,
-                color: Color(0xffeaeaeb),
-                fontWeight: FontWeight.w500,
-              ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            name,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 11,
+              height: 46 / 33,
+              color: Color(0xffeaeaeb),
+              fontWeight: FontWeight.w500,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
   );

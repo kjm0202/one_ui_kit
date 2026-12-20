@@ -8,8 +8,11 @@ import 'one_ui_theme.dart';
 import 'popup_backdrop.dart';
 
 /// Flutter backdrop filter approximations in logical pixels.
+///
+/// Samsung's native blur presets apply a radius together with a color curve
+/// and saturation. Those radius values are not Gaussian sigmas.
 abstract final class OneUiBlur {
-  /// Blur radius for design tools.
+  /// Blur radius for the Figma sync plugin.
   static const double figmaRadius = 48.0;
 
   /// Gaussian sigma for the default backdrop filter.

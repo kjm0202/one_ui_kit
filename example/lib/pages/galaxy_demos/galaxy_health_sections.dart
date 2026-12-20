@@ -131,7 +131,7 @@ extension _HealthSections on _GalaxyHealthDemoState {
                     minHeight: 52,
                     variant: OneUiButtonVariant.tonal,
                     backgroundColor: Color(
-                      theme.isDark ? 0xff2d2d30 : 0xffe9e9ec,
+                      theme.isDark ? 0xff2d2d30 : 0xffe4e4e7,
                     ),
                     foregroundColor: theme.colorScheme.onSurface,
                     onPressed: _challenge,
@@ -271,9 +271,25 @@ extension _HealthSections on _GalaxyHealthDemoState {
                           ),
                         ),
                         if (series != 0)
-                          OneUiChevron(
-                            size: 20,
-                            color: theme.colorScheme.onSurface,
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(
+                              start: 10,
+                            ),
+                            child: SizedBox.square(
+                              dimension: 22,
+                              child: Center(
+                                child: OneUiChevron(
+                                  size: 20,
+                                  color: MediaQuery.highContrastOf(context)
+                                      ? theme.colorScheme.onSurface
+                                      : Color(
+                                          theme.isDark
+                                              ? 0xfffafafa
+                                              : 0xff252525,
+                                        ),
+                                ),
+                              ),
+                            ),
                           ),
                       ],
                     ),
@@ -521,14 +537,24 @@ class _WorkoutPreview extends StatelessWidget {
                     _TrainingCover(group, index)
                   else
                     _HealthArtwork(painter: _WorkoutPainter(index)),
+                  // discover_content_image_background is a foreground frame.
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(19.5),
+                      border: Border.all(
+                        width: .5,
+                        color: Color(theme.isDark ? 0xff3d3d3d : 0xffe6e6e6),
+                      ),
+                    ),
+                  ),
                   if (series == null && index < 2)
                     PositionedDirectional(
                       top: 11,
                       end: 15,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: const Color(0xffef5e16),
-                          borderRadius: BorderRadius.circular(5),
+                          color: const Color(0xffe65b17),
+                          borderRadius: BorderRadius.circular(8.5),
                         ),
                         child: const SizedBox(
                           width: 34,

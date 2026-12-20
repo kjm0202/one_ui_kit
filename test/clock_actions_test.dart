@@ -12,14 +12,17 @@ Future<void> _show(
   OneUiClockActions controls, {
   double width = 360,
   double scale = 1,
+  Size screen = Size.zero,
+  OneUiThemeMode mode = OneUiThemeMode.dark,
   TextDirection direction = TextDirection.ltr,
 }) async {
   await tester.pumpWidget(
     OneUiApp(
-      themeMode: OneUiThemeMode.dark,
+      themeMode: mode,
       home: MediaQuery(
         data: MediaQueryData(
           devicePixelRatio: 3,
+          size: screen,
           textScaler: TextScaler.linear(scale),
         ),
         child: Directionality(
@@ -34,7 +37,133 @@ Future<void> _show(
   await tester.pumpAndSettle();
 }
 
+Color _fill(WidgetTester t, String label) {
+  final button = find.descendant(
+    of: _action(label),
+    matching: find.byWidgetPredicate(
+      (w) =>
+          w is Container &&
+          w.decoration is BoxDecoration &&
+          (w.decoration! as BoxDecoration).shape == BoxShape.circle,
+    ),
+  );
+  return (t.widget<Container>(button).decoration! as BoxDecoration).color!;
+}
+
 void main() {
+  testWidgets('Clock Compose and timer layer lists resolve each background', (
+    t,
+  ) async {
+    // ClockPackage StopwatchButtonsKt and timer.xml's *_btn_background.
+    for (final dark in [false, true]) {
+      final mode = dark ? OneUiThemeMode.dark : OneUiThemeMode.light;
+      for (final phase in OneUiClockPhase.values) {
+        final running = phase == OneUiClockPhase.running;
+        final ready = phase == OneUiClockPhase.ready;
+        final expected = running
+            ? (dark ? 0xFF642E2D : 0xFFF7D8D7)
+            : (dark ? 0xFF3A3A6A : 0xFFC8C8F6);
+        await _show(
+          t,
+          OneUiClockActions.stopwatch(
+            phase: phase,
+            primary: 'Action',
+            secondary: 'Lap',
+            onPrimary: () {},
+            onSecondary: ready ? null : () {},
+          ),
+          mode: mode,
+        );
+        expect(_fill(t, 'Action').toARGB32(), expected);
+        expect(
+          _fill(t, 'Lap').toARGB32(),
+          dark
+              ? (ready ? 0x664F4F4F : 0x994F4F4F)
+              : (ready ? 0xC2FFFFFF : 0xD6FFFFFF),
+        );
+        await _show(
+          t,
+          OneUiClockActions.timer(
+            phase: phase,
+            primary: 'Action',
+            secondary: ready ? null : 'Cancel',
+            onPrimary: () {},
+            onSecondary: ready ? null : () {},
+          ),
+          mode: mode,
+          screen: const Size(360, 780),
+        );
+        expect(
+          _fill(t, 'Action').toARGB32(),
+          dark
+              ? expected
+              : running
+              ? 0xFFF7DAD9
+              : 0xFFCBCBF6,
+        );
+        if (!ready) {
+          expect(_fill(t, 'Cancel').toARGB32(), dark ? 0x994F4F4F : 0xD6FFFFFF);
+          expect(
+            t.getTopLeft(_action('Action')).dx -
+                t.getTopRight(_action('Cancel')).dx,
+            90,
+          );
+        }
+      }
+      await _show(
+        t,
+        const OneUiClockActions.timer(primary: 'Start'),
+        mode: mode,
+      );
+      expect(_fill(t, 'Start').toARGB32(), dark ? 0x663A3A6A : 0x66CBCBF6);
+    }
+  });
+
+  testWidgets('Phone clock applies orientation and smallest-width scaling', (
+    t,
+  ) async {
+    for (final controls in [
+      const OneUiClockActions.timer(primary: 'Start'),
+      const OneUiClockActions.stopwatch(primary: 'Start', secondary: 'Lap'),
+    ]) {
+      for (final (size, diameter) in [
+        (const Size(360, 780), 98.0),
+        (const Size(780, 360), 88.0),
+        (const Size(324, 720), controls.secondary == null ? 264 / 3 : 265 / 3),
+        (const Size(720, 324), controls.secondary == null ? 237 / 3 : 238 / 3),
+      ]) {
+        await _show(t, controls, screen: size, width: size.width);
+        expect(t.getSize(_action('Start')).width, closeTo(diameter, 0.001));
+      }
+    }
+  });
+
+  testWidgets(
+    'Stopwatch portrait spacing stays at 10% of the window less 72dp',
+    (t) async {
+      for (final phase in OneUiClockPhase.values) {
+        await _show(
+          t,
+          OneUiClockActions.stopwatch(
+            phase: phase,
+            primary: 'Action',
+            secondary: 'Auxiliary',
+          ),
+          screen: const Size(360, 780),
+        );
+        final origin = t.getTopLeft(find.byType(OneUiClockActions));
+        expect(
+          t.getTopLeft(_action('Auxiliary')).dx - origin.dx,
+          closeTo(86 / 3, .001),
+        );
+        expect(
+          t.getCenter(_action('Action')).dx - origin.dx,
+          closeTo(847 / 3, .001),
+        );
+      }
+    },
+  );
+
   testWidgets('Stopwatch keeps Lap disabled and centers the Start label', (
     t,
   ) async {

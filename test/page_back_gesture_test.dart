@@ -150,7 +150,7 @@ void main() {
               edge: edge,
             );
             expect(left(front), closeTo(width * progress, .5));
-            expect(left(back), closeTo(-width * (1 - progress) / 3, .5));
+            expect(left(back), closeTo(-120 * (1 - progress), .5));
           }
           final before = left(front);
           await _send(

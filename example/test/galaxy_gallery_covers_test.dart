@@ -27,6 +27,53 @@ Future<void> _launch(WidgetTester tester, OneUiThemeMode mode) async {
 void main() {
   for (final mode in [OneUiThemeMode.light, OneUiThemeMode.dark]) {
     testWidgets(
+      'Empty local album uses the Gallery placeholder in ${mode.name}',
+      (tester) async {
+        await _launch(tester, mode);
+        await tester.tap(
+          find.byWidgetPredicate(
+            (widget) => widget is OneUiIconButton && widget.tooltip == '앨범 추가',
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(EditableText), '새 앨범');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('만들기'));
+        await tester.pumpAndSettle();
+        final album = _album('새 앨범');
+        final icon = find.descendant(
+          of: album,
+          matching: find.byWidgetPredicate(
+            (w) => w is OneUiIcon && w.icon.name == 'gallery_ic_album_no_pic',
+          ),
+        );
+        final glyph = tester.widget<OneUiIcon>(icon);
+        expect(glyph.icon.fillEvenOdd, isTrue);
+        expect(glyph.icon.viewBoxWidth, 60);
+        expect(
+          glyph.color,
+          mode == OneUiThemeMode.dark
+              ? const Color(0x33fcfcff)
+              : const Color(0x33010101),
+        );
+        // emptyAlbumViewStub ends at title_container. The 594px thumbnail
+        // reserves 100px for the caption and 18px for its bottom margin.
+        final fit = find
+            .ancestor(of: icon, matching: find.byType(FittedBox))
+            .first;
+        final area = tester.getRect(fit);
+        final card = tester.getRect(album);
+        expect(area.topLeft, card.topLeft);
+        expect(area.width, card.width);
+        expect(area.height * 3, closeTo(476, .01));
+        expect(tester.widget<FittedBox>(fit).fit, BoxFit.contain);
+        expect(
+          tester.widget<OneUiAlbumCard>(_album('최근 항목')).emptyCover,
+          isNull,
+        );
+      },
+    );
+    testWidgets(
       'Gallery renders distinct smart and full-size covers in ${mode.name}',
       (tester) async {
         await _launch(tester, mode);

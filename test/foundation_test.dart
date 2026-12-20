@@ -99,7 +99,7 @@ void main() {
       expect(OneUiColors.darkBlurTint, const Color(0x9917171A));
       expect(OneUiColors.darkDivider, const Color(0xFF3A3A3D));
       expect(OneUiColors.darkPressedOverlay, const Color(0x33FFFFFF));
-      expect(OneUiColors.darkHoverOverlay, const Color(0x0FFFFFFF));
+      expect(OneUiColors.darkHoverOverlay, const Color(0x1EFFFFFF));
       expect(OneUiColors.darkScrim, const Color(0x8A000000));
       expect(OneUiColors.lightBackground, const Color(0xFFF3F3F5));
       expect(OneUiColors.lightContainerBackground, const Color(0xFFFCFCFF));
@@ -113,7 +113,7 @@ void main() {
       expect(OneUiColors.lightBlurTint, const Color(0x80FCFCFF));
       expect(OneUiColors.lightDivider, const Color(0xFFE4E4E7));
       expect(OneUiColors.lightPressedOverlay, const Color(0x1A000000));
-      expect(OneUiColors.lightHoverOverlay, const Color(0x0A000000));
+      expect(OneUiColors.lightHoverOverlay, const Color(0x0F000000));
       expect(OneUiColors.lightScrim, const Color(0x66000000));
       expect(OneUiColors.galaxyAiGradient.begin, Alignment.centerLeft);
       expect(OneUiColors.galaxyAiGradient.end, Alignment.centerRight);
@@ -1169,6 +1169,13 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.space);
         expect(taps, 2);
         await mouse.moveTo(Offset.zero);
+        await tester.pumpAndSettle();
+        // Hover ends while keyboard focus remains: floor(0x33 * .8).
+        expect(
+          (_feedback(tester).decoration! as ShapeDecoration).color,
+          const Color(0x28FFFFFF),
+        );
+        focus.unfocus();
         await tester.pumpAndSettle();
         expect(
           (_feedback(tester).decoration! as ShapeDecoration).color,

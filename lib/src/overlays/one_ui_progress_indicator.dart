@@ -388,15 +388,15 @@ class OneUiLinearProgressIndicator extends StatefulWidget {
        assert(
          minHeight == null || minHeight > 0 && minHeight < double.infinity,
        ),
-       minHeight = minHeight ?? 5,
+       minHeight = minHeight ?? 32,
        _trackHeight = minHeight ?? 5;
 
   /// Fraction complete between zero and one, inclusive. Null displays
   /// indeterminate progress.
   final double? value;
 
-  /// The default 5dp slot keeps the surrounding layout stable during a mode
-  /// change. Supplying a height sets both the track and the slot.
+  /// The SESL horizontal style centers a 5dp track in a 32dp slot.
+  /// Supplying a height sets both the track and the slot.
   final double minHeight;
   final double _trackHeight;
 

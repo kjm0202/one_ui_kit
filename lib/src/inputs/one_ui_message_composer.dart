@@ -233,7 +233,14 @@ class _OneUiMessageComposerState extends State<OneUiMessageComposer> {
         child: OneUiIcon(
           icon,
           size: 24,
-          color: fill == null ? ink : const Color(0xfffafafa),
+          // InputVoiceButtonLayout and SendButtonLayout dim only the icon.
+          color: (fill == null ? ink : const Color(0xfffafafa)).withAlpha(
+            callback == null &&
+                    (icon == OneUiIcons.messageVoice ||
+                        icon == OneUiIcons.messageSend)
+                ? 77
+                : 255,
+          ),
         ),
       ),
     );
@@ -454,42 +461,50 @@ class _OneUiMessageComposerState extends State<OneUiMessageComposer> {
         children: [
           if (widget.simLabel case final label?)
             Padding(
-              padding: const EdgeInsetsDirectional.only(
-                top: 8,
-                end: 12,
-                bottom: 12,
-              ),
+              // The inflated sim_change_button_layout inherits the stub's
+              // margins, but not paddingTop on the replaced ViewStub.
+              padding: const EdgeInsetsDirectional.only(end: 12, bottom: 12),
               child: OneUiTappable(
-                shape: const StadiumBorder(),
+                shape: const OneUiSquircleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(18)),
+                ),
                 onTap: widget.onSimPressed,
-                child: Container(
-                  width: 120,
-                  constraints: const BoxConstraints(minHeight: 32),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: DecoratedBox(
                   decoration: ShapeDecoration(
                     color: dark
                         ? const Color(0xff171717)
-                        : const Color(0xfffafafa),
-                    shape: StadiumBorder(
+                        : const Color(0xfffcfcfc),
+                    shape: OneUiSquircleBorder(
+                      borderRadius: BorderRadius.circular(18),
                       side: BorderSide(
                         color: dark ? ink : const Color(0xff8c8c8c),
                       ),
                     ),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      widget.simIcon ?? const OneUiMessageSimIcon(),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          label,
-                          style: style,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 120,
+                      minHeight: 32,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          widget.simIcon ?? const OneUiMessageSimIcon(),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              label,
+                              style: style,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),

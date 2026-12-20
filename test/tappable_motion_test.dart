@@ -119,6 +119,50 @@ void main() {
     },
   );
 
+  for (final dark in [false, true]) {
+    testWidgets(
+      'sesl_default_button_recoil_background truncates the resolved tint, dark=$dark',
+      (tester) async {
+        final manager = FocusManager.instance;
+        final strategy = manager.highlightStrategy;
+        manager.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+        addTearDown(() => manager.highlightStrategy = strategy);
+        await tester.pumpWidget(
+          OneUiApp(
+            themeMode: dark ? OneUiThemeMode.dark : OneUiThemeMode.light,
+            home: Center(
+              child: OneUiButton(label: 'Target', onPressed: () {}),
+            ),
+          ),
+        );
+        final target = find.byType(OneUiButton);
+        Focus.of(tester.element(find.text('Target'))).requestFocus();
+        await tester.pumpAndSettle();
+        expect(
+          _paintedOverlay(tester, target)?.toARGB32(),
+          dark ? 0x28FFFFFF : 0x14000000,
+        );
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        await mouse.moveTo(tester.getCenter(target));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(
+          _paintedOverlay(tester, target)?.toARGB32(),
+          dark ? 0x1EFFFFFF : 0x0F000000,
+        );
+        await mouse.down(tester.getCenter(target));
+        await tester.pumpAndSettle();
+        expect(
+          _paintedOverlay(tester, target)?.toARGB32(),
+          dark ? 0x33FFFFFF : 0x1A000000,
+        );
+        await mouse.up();
+        await tester.pumpAndSettle();
+      },
+    );
+  }
   testWidgets('dark press overlay preserves its hue throughout a fade', (
     tester,
   ) async {
@@ -138,7 +182,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 40));
     final leaving = _paintedOverlay(tester, row)!;
     final progress = OneUiMotion.standard.transform(40 / 350);
-    expect(leaving.a, closeTo(entering.a * (1 - progress), .001));
+    // SeslRecoilDrawable releases independently of the state-list animator.
+    const exit = Cubic(.17, .17, .67, 1);
+    expect(
+      leaving.a,
+      closeTo(entering.a * (1 - exit.transform(40 / 350)), .001),
+    );
     expect(
       _scale(tester),
       closeTo(enteringScale + (1 - enteringScale) * progress, .001),

@@ -99,9 +99,25 @@ void main() {
       expect(settings.adaptive, isTrue);
       expect(motion.hitTestable(), findsOneWidget);
       expect(tester.getTopLeft(motion).dx, 28);
+      // nat_disp.xml: the normal and split tracks align, while the
+      // latter owns 13 dp of additional touch area on its start edge.
+      final split = toggle('편안하게 화면 보기');
+      final bounds = tester.getRect(split);
+      expect(bounds.left * 3, closeTo(849, .01));
+      expect(bounds.right * 3, closeTo(984, .01));
+      expect(bounds.height * 3, closeTo(196, .01));
+      Rect track(String label) => tester.getRect(
+        find
+            .descendant(
+              of: toggle(label),
+              matching: find.byType(AnimatedContainer),
+            )
+            .first,
+      );
+      expect(track('편안하게 화면 보기').left * 3, closeTo(888, .01));
       expect(
-        tester.getCenter(toggle('편안하게 화면 보기')).dx,
-        closeTo(tester.getCenter(toggle('밝기 최적화')).dx, .01),
+        track('편안하게 화면 보기').center.dx,
+        closeTo(track('밝기 최적화').center.dx, .01),
       );
       expect(
         tester.getTopLeft(find.text('편안하게 화면 보기')).dy -

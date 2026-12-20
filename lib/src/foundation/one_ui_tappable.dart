@@ -26,6 +26,7 @@ class OneUiTappable extends StatefulWidget {
     this.pressRipple = false,
     this.listRipple = false,
     this.pressRippleRadius,
+    this.hitPadding = EdgeInsets.zero,
     this.shape,
     this.borderRadius = BorderRadius.zero,
     this.semanticsLabel,
@@ -35,7 +36,9 @@ class OneUiTappable extends StatefulWidget {
   }) : releaseCurve = releaseCurve ?? OneUiMotion.standard,
        _tintReleaseCurve =
            releaseCurve ??
-           (listRipple ? OneUiMotion.sineOut33 : OneUiMotion.standard),
+           (listRipple || (!pressRipple && pressedOverlay == null)
+               ? OneUiMotion.sineOut33
+               : OneUiMotion.standard),
        assert(pressScale > 0 && pressScale <= 1),
        assert(
          pressRippleRadius == null ||
@@ -68,7 +71,7 @@ class OneUiTappable extends StatefulWidget {
   /// Curve for the press transition.
   final Curve pressCurve;
 
-  /// Release curve for scale and, when specified, tint. By default list
+  /// Release curve for scale and, when specified, tint. By default SESL
   /// feedback fades with [OneUiMotion.sineOut33] as the scale recovers
   /// with [OneUiMotion.standard].
   final Curve releaseCurve;
@@ -89,6 +92,12 @@ class OneUiTappable extends StatefulWidget {
   /// Requires [pressRipple]. The circle is centered on the hit area and can
   /// extend beyond it. Leave null to fill [shape] over the child instead.
   final double? pressRippleRadius;
+
+  /// Extra tappable space outside the child and its visual feedback.
+  ///
+  /// Both the focus ring and the press animation stay centered on the child.
+  /// For example, a toolbar button can extend its hit area to the screen edge.
+  final EdgeInsetsGeometry hitPadding;
 
   /// Optional shape for the feedback overlay and focus ring.
   final OutlinedBorder? shape;
@@ -158,7 +167,10 @@ class _OneUiTappableState extends State<OneUiTappable>
         ..start();
       if (widget.pressRipple && !OneUiMotion.reduceMotionOf(context)) {
         final ripple = _ripple ??= AnimationController(vsync: this);
-        _rippleOrigin = origin;
+        final padding = widget.hitPadding.resolve(
+          Directionality.maybeOf(context),
+        );
+        _rippleOrigin = origin?.translate(-padding.left, -padding.top);
         ripple
           ..duration = _rippleExpansion
           ..forward(from: 0);
@@ -290,19 +302,22 @@ class _OneUiTappableState extends State<OneUiTappable>
     final tint =
         widget.pressedOverlay ??
         (widget.listRipple ? colors.listRipple : colors.pressedOverlay);
-    final listHighlight = widget.listRipple && (_hovered || _focused);
+    final recoil =
+        widget.listRipple ||
+        (!widget.pressRipple && widget.pressedOverlay == null);
+    final recoilHighlight = recoil && (_hovered || _focused);
     // SeslRecoilDrawable checks press before hover before focus, then
     // truncates the resulting alpha to a byte.
     final overlay = !_enabled
         ? null
         : _pressed
         ? tint
-        : listHighlight
+        : _hovered && !widget.listRipple
+        ? colors.hoverOverlay
+        : recoilHighlight
         ? tint.withValues(
             alpha: (tint.a * 255 * (_hovered ? .6 : .8)).floor() / 255,
           )
-        : _hovered
-        ? colors.hoverOverlay
         : null;
     final focusRing = _enabled && _focused
         ? ShapeDecoration(
@@ -315,8 +330,9 @@ class _OneUiTappableState extends State<OneUiTappable>
         ? widget.pressScale
         : 1.0;
     final now = _feedbackAge.elapsed;
-    final tintEntering = _pressed || listHighlight;
-    final tintDuration = listHighlight && !_pressed && duration != Duration.zero
+    final tintEntering = _pressed || recoilHighlight;
+    final tintDuration =
+        recoilHighlight && !_pressed && duration != Duration.zero
         ? widget.pressDuration
         : duration;
     final feedback = AnimatedContainer(
@@ -377,6 +393,9 @@ class _OneUiTappableState extends State<OneUiTappable>
         ],
       ),
     );
+    final target = widget.hitPadding == EdgeInsets.zero
+        ? content
+        : Padding(padding: widget.hitPadding, child: content);
     return Semantics(
       container: true,
       button: widget.semanticsButton,
@@ -426,14 +445,14 @@ class _OneUiTappableState extends State<OneUiTappable>
           onLongPressEnd: trackHold ? (_) => _press(false) : null,
           onLongPressCancel: trackHold ? () => _press(false) : null,
           child: radius == null
-              ? content
+              ? target
               : Listener(
                   onPointerDown: _enabled ? _beginCircle : null,
                   onPointerMove: _enabled ? _moveCircle : null,
                   onPointerUp: _enabled ? _endCircle : null,
                   onPointerCancel: _enabled ? _endCircle : null,
                   behavior: HitTestBehavior.opaque,
-                  child: content,
+                  child: target,
                 ),
         ),
       ),

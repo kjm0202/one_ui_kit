@@ -265,63 +265,105 @@ class _GalaxyModesDemoState extends State<GalaxyModesDemo> {
     } else {
       status = _saved.containsKey(item) ? '저장됨' : item.condition;
     }
+    final icon = DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: theme.colorScheme.background,
+      ),
+      child: SizedBox.square(
+        dimension: 40,
+        child: Center(
+          child: OneUiIcon(
+            item.icon,
+            size: 24,
+            color: theme.isDark
+                ? Color.lerp(item.color, OneUiColors.white, .23)
+                : item.color,
+          ),
+        ),
+      ),
+    );
+    final title = Text(
+      item.title,
+      style: theme.textTheme.subheadingEmphasised.copyWith(
+        fontSize: switch (_tab) {
+          0 => 19,
+          1 => 13,
+          _ => 20,
+        },
+      ),
+    );
+    final detail = status == null
+        ? null
+        : Text(
+            status,
+            style: theme.textTheme.labelMedium.copyWith(
+              fontSize: item == _activeMode ? 10 : 13,
+              fontWeight: item == _activeMode || _tab == 1
+                  ? FontWeight.w600
+                  : FontWeight.w400,
+              color: item == _activeMode
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
+          );
+    if (_tab == 2) {
+      // routine_settings_recommend_card_layout fixes the outer height at
+      // 124 dp. Allow the content to grow with accessibility text scaling.
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: OneUiCard(
+          onTap: () => _preview(item),
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 24, 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 92),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    icon,
+                    Expanded(child: title),
+                  ],
+                ),
+                if (detail != null)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 12,
+                      top: 5,
+                    ),
+                    child: detail,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    final mode = _tab == 0;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: mode
+          ? const EdgeInsets.only(bottom: 12)
+          : const EdgeInsets.symmetric(vertical: 5),
       child: OneUiCard(
         onTap: () => _preview(item),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        borderRadius: BorderRadius.circular(mode ? 26 : 22),
+        padding: EdgeInsetsDirectional.fromSTEB(mode ? 20 : 12, 0, 16, 0),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
+          constraints: const BoxConstraints(minHeight: 72),
           child: Row(
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: theme.colorScheme.background,
-                ),
-                child: SizedBox.square(
-                  dimension: 40,
-                  child: Center(
-                    child: OneUiIcon(
-                      item.icon,
-                      size: 24,
-                      color: theme.isDark
-                          ? Color.lerp(item.color, OneUiColors.white, .23)
-                          : item.color,
-                    ),
-                  ),
-                ),
-              ),
+              icon,
               const SizedBox(width: 20),
               Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.title,
-                      style: theme.textTheme.subheadingEmphasised.copyWith(
-                        fontSize: switch (_tab) {
-                          0 => 19,
-                          1 => 13,
-                          _ => 20,
-                        },
-                      ),
-                    ),
-                    if (status != null)
-                      Text(
-                        status,
-                        style: theme.textTheme.labelMedium.copyWith(
-                          fontSize: item == _activeMode ? 10 : 13,
-                          fontWeight: item == _activeMode || _tab == 1
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: item == _activeMode
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                  ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [title, ?detail],
+                  ),
                 ),
               ),
             ],
@@ -340,6 +382,7 @@ class _GalaxyModesDemoState extends State<GalaxyModesDemo> {
       extendBody: true,
       body: OneUiCollapsingList(
         key: PageStorageKey(_tab),
+        adaptiveHeader: true,
         title: '모드 및 루틴',
         startCollapsed: true,
         showBack: true,

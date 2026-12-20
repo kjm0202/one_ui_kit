@@ -830,7 +830,9 @@ void main() {
             expect(bounds.right - titleArea.right, 6);
             expect(bounds.bottom - titleArea.bottom, 6);
             expect(titleArea.height, closeTo(100 / 3, .01));
-            const radius = BorderRadius.all(Radius.circular(22));
+            // AlbumsViewHolderFactory.getGridRoundRadiusId selects
+            // album_view_corner_radius_grid_blur for the 1.2 portrait grid.
+            const radius = BorderRadius.all(Radius.circular(12));
             final clip = tester.widget<ClipRRect>(
               find.descendant(of: album, matching: find.byType(ClipRRect)),
             );

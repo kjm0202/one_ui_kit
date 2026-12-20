@@ -21,6 +21,7 @@ Future<void> _back(WidgetTester tester) async {
 Future<void> _launch(WidgetTester tester) async {
   tester.view.devicePixelRatio = 3;
   tester.view.physicalSize = const Size(1080, 2340);
+  tester.view.viewPadding = const FakeViewPadding(top: 103);
   tester.view.padding = const FakeViewPadding(top: 103);
   addTearDown(tester.view.reset);
   await tester.pumpWidget(const OneUiApp(home: GalaxyContactsDemo()));
@@ -47,6 +48,29 @@ void main() {
     tester,
   ) async {
     await _launch(tester);
+    final group = find.byWidgetPredicate(
+      (w) => w is OneUiIcon && w.icon.name == 'ic_group_person',
+    );
+    expect(tester.getSize(group), const Size.square(36 * 22 / 34));
+    expect(tester.widget<OneUiIcon>(group).color, const Color(0xCCFFFFFF));
+    final circle = find
+        .ancestor(of: group, matching: find.byType(DecoratedBox))
+        .first;
+    expect(tester.getSize(circle), const Size.square(36));
+    expect(
+      (tester.widget<DecoratedBox>(circle).decoration as BoxDecoration).color,
+      const Color(0xFFBCBCBC),
+    );
+    final card = tester.widget<PhysicalModel>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('galaxy-contact-favorites')),
+            matching: find.byType(PhysicalModel),
+          )
+          .first,
+    );
+    expect(card.elevation, 4);
+    expect(card.borderRadius, BorderRadius.circular(15));
     _expectType(tester, '내 프로필', 17, FontWeight.w400);
     _expectType(tester, '즐겨찾기', 13, FontWeight.w600);
     _expectType(tester, 'ㄱ', 13, FontWeight.w600);
@@ -127,7 +151,14 @@ void main() {
       expect(tester.widget<EditableText>(input).focusNode.hasFocus, isTrue);
       tester.view.viewInsets = const FakeViewPadding(bottom: 880);
       await tester.pumpAndSettle();
-      expect(tester.getCenter(input).dy, lessThan(100));
+      // bottom_search_view centers 52dp inside a 70dp keyboard-aware frame.
+      final search = find.byType(OneUiSearchBar);
+      expect(
+        tester.widget<OneUiSearchBar>(search).actionStyle,
+        OneUiSearchActionStyle.contacts,
+      );
+      expect(tester.getSize(search), const Size(336, 52));
+      expect(tester.getBottomLeft(search).dy, closeTo(780 - 880 / 3 - 9, .01));
       await tester.enterText(input, 'ㄴㄹ');
       await tester.pumpAndSettle();
       expect(find.text('한결'), findsNothing);
@@ -199,6 +230,15 @@ void main() {
         ),
       );
       await _back(tester);
+      final star = tester.widget<OneUiIcon>(
+        find.byWidgetPredicate(
+          (w) =>
+              w is OneUiIcon && w.icon.name == 'ic_add_to_favorite_star_plus',
+        ),
+      );
+      expect(star.size, 24);
+      expect(star.icon.fillEvenOdd, isTrue);
+      expect(star.color, const Color(0xFFFFFFFF));
       await _tap(tester, find.text('즐겨찾는 연락처 추가'));
       await _tap(tester, find.text('다온').last);
       expect(

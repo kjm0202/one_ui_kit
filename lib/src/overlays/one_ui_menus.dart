@@ -454,44 +454,60 @@ class _DottedMenuDivider extends StatelessWidget {
   const _DottedMenuDivider();
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7.25),
-    child: SizedBox(
-      height: 1.5,
-      child: CustomPaint(
-        painter: _DottedDividerPainter(
-          OneUiTheme.of(context).isDark
-              ? const Color(0xFF77777A)
-              : const Color(0xFFA6A6A9),
+  Widget build(BuildContext context) {
+    // Android rounds layout dimensions, while SeslMenuDivider truncates its
+    // paint parameters after TypedValue.applyDimension.
+    final density = MediaQuery.devicePixelRatioOf(context);
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: (7.25 * density).round() / density,
+      ),
+      child: SizedBox(
+        height: (1.5 * density).round() / density,
+        child: CustomPaint(
+          painter: _DottedDividerPainter(
+            OneUiTheme.of(context).isDark
+                ? const Color(0xFF77777A)
+                : const Color(0xFFA6A6A9),
+            density,
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _DottedDividerPainter extends CustomPainter {
-  const _DottedDividerPainter(this.color);
+  const _DottedDividerPainter(this.color, this.density);
   final Color color;
+  final double density;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.width < 1.5) return;
+    final width = (size.width * density).round();
+    final dot = (1.5 * density).floor();
+    if (dot == 0 || width < dot) return;
     final paint = Paint()..color = color;
-    final intervals = ((size.width - 1.5) / 4.5).floor();
-    final y = size.height / 2;
-    if (intervals <= 0) {
-      canvas.drawCircle(Offset(size.width / 2, y), 0.75, paint);
-      return;
-    }
-    final step = (size.width - 1.5) / intervals;
+    final pitch = dot + (3 * density).floor();
+    final intervals = (width - dot) ~/ pitch;
+    final remaining = width - dot - intervals * pitch - (dot.isOdd ? 1 : 0);
+    final extra = intervals > 0 ? remaining ~/ intervals : 0;
+    final remainder = intervals > 0 ? remaining.remainder(intervals) : 0;
+    var x = (dot / 2).round();
     for (var i = 0; i <= intervals; i++) {
-      canvas.drawCircle(Offset(0.75 + step * i, y), 0.75, paint);
+      canvas.drawCircle(
+        Offset(x / density, size.height / 2),
+        dot / (2 * density),
+        paint,
+      );
+      x += pitch + extra + (i < remainder ? 1 : 0);
     }
   }
 
   @override
   bool shouldRepaint(_DottedDividerPainter oldDelegate) =>
-      oldDelegate.color != color;
+      color != oldDelegate.color || density != oldDelegate.density;
 }
 
 Widget? _menuIcon<T>(
@@ -646,6 +662,10 @@ class _MenuRow<T> extends StatelessWidget {
     final compact = profile?._compactRows ?? false;
     final clock = profile == OneUiDropdownMenuProfile.clock;
     final overlap = profile?._overlapsTrigger ?? false;
+    final density = MediaQuery.devicePixelRatioOf(context);
+    // The compact SESL content row has its own vertical padding. The
+    // measured 136px minimum still governs a single unscaled label.
+    final vertical = compact ? (11.5 * density).round() / density : 8.0;
     final color = item.destructive
         ? colors.error
         : item.selected
@@ -670,7 +690,7 @@ class _MenuRow<T> extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: overlap || compact ? 24 : 8,
-              vertical: 8,
+              vertical: vertical,
             ),
             child: Row(
               children: [

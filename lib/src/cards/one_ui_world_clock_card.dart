@@ -187,8 +187,10 @@ class OneUiWorldClockCard extends StatelessWidget {
     final daylight = theme.isDark
         ? const Color(0x4DCBCBCB)
         : const Color(0xB3FCFCFF);
+    // drawable-night/list_item_content_area_night supplies the same fill
+    // as the light theme, independently of the local time zone animation.
     final moonlight = theme.blurEnabled
-        ? (theme.isDark ? const Color(0x33000000) : const Color(0x660B0B3D))
+        ? const Color(0x660B0B3D)
         : const Color(0xFF30324A);
     const shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.all(Radius.circular(26)),
@@ -208,7 +210,9 @@ class OneUiWorldClockCard extends StatelessWidget {
     );
     final card = TweenAnimationBuilder<double>(
       tween: Tween(end: night ? 1.0 : 0.0),
-      duration: highContrast || OneUiMotion.reduceMotionOf(context)
+      // WorldclockViewHolder transitions only the stacked converter cards.
+      duration:
+          !_converter || highContrast || OneUiMotion.reduceMotionOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 200),
       builder: (context, darkness, child) => OneUiBlurSurface(
@@ -227,20 +231,28 @@ class OneUiWorldClockCard extends StatelessWidget {
             theme.isDark ? 1 : darkness,
           )!,
         ),
-        shadows: const [
-          BoxShadow(
-            color: Color(0x14000000),
-            blurRadius: 8,
-            offset: Offset(0, 3),
-          ),
-        ],
+        shadows: isLocal
+            ? const []
+            : const [
+                BoxShadow(
+                  color: Color(0x14000000),
+                  blurRadius: 8,
+                  offset: Offset(0, 3),
+                ),
+              ],
         // The regular row wraps its content. Keep the S25 single-line
         // height as a floor and let multiline or scaled text grow.
-        constraints: BoxConstraints(minHeight: _converter ? 120 : 116),
-        padding: EdgeInsets.symmetric(
-          horizontal: _converter ? 16 : 18,
-          vertical: _converter ? 25 : 34,
-        ),
+        constraints: BoxConstraints(minHeight: _converter ? 0 : 116),
+        // The slider uses worldclock_list_item_layout_converter and
+        // timezone_converter_local_card_layout, both with weighted titles.
+        padding: _converter
+            ? const EdgeInsets.symmetric(horizontal: 22, vertical: 16)
+            : EdgeInsetsDirectional.fromSTEB(
+                18,
+                34,
+                weatherIcon != null || temperature != null ? 16 : 18,
+                34,
+              ),
         child: child!,
       ),
       child: _converter
@@ -251,8 +263,8 @@ class OneUiWorldClockCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Flexible(child: title),
-                    const SizedBox(width: 4),
+                    Expanded(child: title),
+                    const SizedBox(width: 3),
                     OneUiIcon(
                       isLocal
                           ? OneUiIcons.locationOutline
@@ -261,7 +273,7 @@ class OneUiWorldClockCard extends StatelessWidget {
                           : OneUiIcons.lightMode,
                       // timezone_converter_local_card_layout places the 25 dp
                       // location drawable in a 20 dp ImageView.
-                      size: isLocal ? 20 : 16,
+                      size: 20,
                       color: isLocal
                           ? (night || theme.isDark
                                 ? const Color(0xFFFCFCFF)
@@ -272,7 +284,6 @@ class OneUiWorldClockCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,

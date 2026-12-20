@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart' show PredictiveBackEvent;
 import 'package:flutter/widgets.dart';
@@ -8,7 +10,8 @@ import 'route_motion.dart';
 /// A full-page One UI route with a directional slide or a search transition.
 ///
 /// A regular page slides across the navigator, moving the page behind it
-/// one third as far. Only the exposed part of that page is painted and dimmed.
+/// by 120 logical pixels, capped by the local viewport. Only the exposed
+/// part of that page is painted and dimmed.
 /// On Android the same slide follows a system predictive back gesture.
 ///
 /// Push a route with [Navigator.push] from within the current page. The
@@ -65,8 +68,9 @@ class OneUiPageRoute<T> extends PageRoute<T> with RouteMotion<T> {
   @override
   final bool barrierDismissible;
 
-  // Fit the complete S25 Settings slide, including the slow final pixels.
-  // Most of the travel happens in the first 100ms, then the edge settles.
+  // framework-res samsung_activity_open_exit and close_enter use a fixed
+  // displacement for the page behind, even when the front spans 100%.
+  static const _previousTravel = 120.0;
   static const _pushDuration = Duration(milliseconds: 450);
   static const _popDuration = Duration(milliseconds: 400);
   static const _enter = Cubic(.22, .5, 0, 1);
@@ -186,8 +190,13 @@ class OneUiPageRoute<T> extends PageRoute<T> with RouteMotion<T> {
     final background = interactive ? secondaryAnimation.value : outgoing.value;
     final theme = OneUiTheme.of(context);
     final scrim = theme.colorScheme.scrim;
-    // Both stock palettes reach ~18% black over the previous page.
-    final dim = scrim.a * (theme.isDark ? 1 / 3 : .45) * dimming.value;
+    // activity_dim_anim_target_alpha is independent of dialog dim amounts.
+    // Preserve the proportional dimming for a custom scrim.
+    final stock = theme.isDark ? OneUiColors.darkScrim : OneUiColors.lightScrim;
+    final target = scrim == stock
+        ? .18
+        : scrim.a * (theme.isDark ? 1 / 3 : .45);
+    final dim = target * dimming.value;
     final sign = Directionality.of(context) == TextDirection.rtl ? -1 : 1;
     final density = MediaQuery.devicePixelRatioOf(context);
     double snap(double value) => (value * density).round() / density;
@@ -205,7 +214,15 @@ class OneUiPageRoute<T> extends PageRoute<T> with RouteMotion<T> {
             ? snap(size.height * (1 - incoming.value))
             : 0.0;
         final visible = snap(size.width * (1 - background));
-        final parallax = -sign * snap(size.width * background / 3);
+        // Android extends the outgoing surface at its trailing edge. A
+        // narrow nested navigator has no such backing pixels, so limit its
+        // translation to the area already covered by the incoming page.
+        final travel = math.min(_previousTravel, size.width);
+        final travelPixels = (travel * background * density).round();
+        final coveredPixels =
+            (size.width * density).floor() - (visible * density).round();
+        final parallax =
+            -sign * travelPixels.clamp(0, math.max(0, coveredPixels)) / density;
         return ClipRect(
           clipper: background > 0 ? _ExposedPage(visible, sign < 0) : null,
           child: Transform.translate(

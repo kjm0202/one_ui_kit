@@ -43,7 +43,7 @@ class OneUiWeekdayPicker extends StatelessWidget {
     'Sunday',
   ];
   static const _korean = ['월', '화', '수', '목', '금', '토', '일'];
-  static const _selectionCurve = Cubic(.35, .10, .38, .79);
+  static const _selectionCurve = Cubic(.33, 0, .40, 1);
   static const _labelCurve = Cubic(.38, .20, 0, .78);
 
   void _toggle(int day) {
@@ -98,8 +98,8 @@ class OneUiWeekdayPicker extends StatelessWidget {
       height: 1,
     );
     final selectedColor = dark && !highContrast
-        ? const Color(0xFF7472F7)
-        : const Color(0xFF5F5EE5);
+        ? const Color(0xFF8587FE)
+        : const Color(0xFF6060E6);
     final days = [
       for (var index = 0; index < DateTime.daysPerWeek; index++)
         (firstDayOfWeek - 1 + index) % DateTime.daysPerWeek + 1,
@@ -205,7 +205,11 @@ class OneUiWeekdayPicker extends StatelessWidget {
               AnimatedScale(
                 key: ValueKey((#circle, duration == Duration.zero)),
                 scale: selected ? 1 : 0,
-                duration: selected ? duration : Duration.zero,
+                duration: duration == Duration.zero
+                    ? Duration.zero
+                    : selected
+                    ? const Duration(milliseconds: 300)
+                    : const Duration(milliseconds: 200),
                 curve: _selectionCurve,
                 child: DecoratedBox(
                   decoration: BoxDecoration(

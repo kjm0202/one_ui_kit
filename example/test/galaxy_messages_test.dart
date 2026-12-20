@@ -45,6 +45,8 @@ void main() {
   testWidgets('the sample inbox scrolls beyond the pinned paired toolbar', (
     tester,
   ) async {
+    tester.view.viewPadding = const FakeViewPadding(top: 103, bottom: 42);
+    addTearDown(tester.view.resetViewPadding);
     tester.view.padding = const FakeViewPadding(top: 103, bottom: 42);
     addTearDown(tester.view.resetPadding);
     await _open(tester);
@@ -67,7 +69,7 @@ void main() {
     checkTint(true);
     final tabs = _tab('전체');
     final pinned = tester.getRect(tabs);
-    expect(pinned.top, closeTo(139 / 3, .01));
+    expect(pinned.top, closeTo(145 / 3, .01));
     expect(pinned.height, closeTo(40, .001));
     expect(tester.getCenter(_icon('더보기')).dy, pinned.center.dy);
     for (final (label, data, shift) in [
@@ -126,6 +128,10 @@ void main() {
       matching: find.byType(OneUiBadge),
     );
     expect(indicators, findsNWidgets(2));
+    expect(
+      tester.widget<OneUiBadge>(indicators.first).backgroundColor,
+      const Color(0xFFE65B17),
+    );
     await _tap(tester, _tab('안내 문자'));
     expect(_row('시립 도서관'), findsOneWidget);
     expect(_row('한강 문화센터'), findsOneWidget);
@@ -152,6 +158,8 @@ void main() {
   testWidgets(
     'S25 four-day conversation preserves all seven bubble positions',
     (tester) async {
+      tester.view.viewPadding = const FakeViewPadding(top: 103, bottom: 42);
+      addTearDown(tester.view.resetViewPadding);
       tester.view.padding = const FakeViewPadding(top: 103, bottom: 42);
       addTearDown(tester.view.resetPadding);
       addTearDown(tester.view.resetViewInsets);
@@ -244,6 +252,8 @@ void main() {
   testWidgets('open a thread, focus, reply locally and reopen from the inbox', (
     tester,
   ) async {
+    tester.view.viewPadding = const FakeViewPadding(top: 103, bottom: 42);
+    addTearDown(tester.view.resetViewPadding);
     tester.view.padding = const FakeViewPadding(top: 103, bottom: 42);
     addTearDown(tester.view.resetPadding);
     addTearDown(tester.view.resetViewInsets);
@@ -295,6 +305,13 @@ void main() {
       expect(tester.getCenter(actions[1]).dx, 290);
       expect(tester.getCenter(actions.last).dx, closeTo(328, 2));
       await _tap(tester, _icon('대화 검색'));
+      final bar = find.byType(OneUiSearchBar);
+      expect(
+        tester.widget<OneUiSearchBar>(bar).actionStyle,
+        OneUiSearchActionStyle.messages,
+      );
+      expect(tester.getSize(bar), const Size(340, 52));
+      expect(tester.getRect(bar).bottom, closeTo(772, .01));
       await tester.enterText(find.byType(EditableText), '모임');
       await tester.pumpAndSettle();
       await _tap(tester, _icon('대화 필터'));

@@ -14,6 +14,31 @@ enum OneUiSearchBarStyle {
   galaxyAi,
 }
 
+/// Placement and artwork of the actions on a [OneUiSearchBar].
+///
+/// The bottom profiles replace voice input with a circular clear action
+/// while the query is nonempty. Their sizes describe the control, not its
+/// position above the keyboard. The enclosing screen places the search bar.
+enum OneUiSearchActionStyle {
+  /// Independent voice and clear buttons, with a plain clear glyph.
+  standard,
+
+  /// SESL bottom search with a full-height clear target, as in Clock.
+  bottom,
+
+  /// My Files search, with a 36dp action beside the overflow button.
+  myFiles,
+
+  /// Phone and Contacts search with the dedicated cancel-circle drawable.
+  contacts,
+
+  /// Samsung Notes list search with the end-aligned SESL clear button.
+  notes,
+
+  /// Messages conversation search with a separate 36dp cancel action.
+  messages,
+}
+
 /// A pill-shaped editable One UI search bar.
 class OneUiSearchBar extends StatefulWidget {
   /// Creates a pill that accepts a query. Use [onChanged] for live filtering
@@ -34,6 +59,7 @@ class OneUiSearchBar extends StatefulWidget {
     this.textStyle,
     this.compact = false,
     this.showLeadingIcon = false,
+    this.actionStyle = OneUiSearchActionStyle.standard,
     this.voiceLabel = 'Voice search',
     this.clearLabel = 'Clear search',
     this.showVoiceIcon = true,
@@ -87,13 +113,18 @@ class OneUiSearchBar extends StatefulWidget {
   /// Whether to show the optional leading search icon.
   final bool showLeadingIcon;
 
+  /// Selects the action layout and clear glyph, independently of [compact].
+  /// The optional [trailing] control stays at the end in both directions.
+  final OneUiSearchActionStyle actionStyle;
+
   /// Accessible names for the microphone and clear actions.
   final String voiceLabel, clearLabel;
 
   /// Whether to display a microphone even without a voice callback.
   final bool showVoiceIcon;
 
-  /// Invoked when the microphone is activated; also makes it visible.
+  /// Makes voice input available and handles microphone presses.
+  /// Bottom [actionStyle] profiles show it only for an empty query.
   final VoidCallback? onVoicePressed;
 
   @override
@@ -163,7 +194,26 @@ class _OneUiSearchBarState extends State<OneUiSearchBar> {
         : body;
     final style = defaultStyle.merge(widget.textStyle);
     final gradient = _searchGradient(colors, widget.style, compact);
-    final iconGradient = compact ? null : gradient;
+    final actions = widget.actionStyle;
+    final bottom = actions != OneUiSearchActionStyle.standard;
+    final bottomTint = bottom
+        ? _bottomActionTint(context, colors, actions)
+        : null;
+    final endPadding = switch (actions) {
+      OneUiSearchActionStyle.myFiles => 14.0,
+      // BottomSearchView.N adds 10dp to the SESL plate's 2dp end padding.
+      OneUiSearchActionStyle.contacts => 12.0,
+      OneUiSearchActionStyle.bottom => 10.0,
+      OneUiSearchActionStyle.messages => 10.0,
+      _ => 2.0,
+    };
+    final fullHeight =
+        actions == OneUiSearchActionStyle.bottom ||
+        actions == OneUiSearchActionStyle.contacts ||
+        actions == OneUiSearchActionStyle.notes;
+    final iconGradient = compact || bottom ? null : gradient;
+    final hasQuery = _controller.text.isNotEmpty;
+    final showVoice = widget.showVoiceIcon || widget.onVoicePressed != null;
     final content = SizedBox(
       height: _searchPlateHeight,
       child: LayoutBuilder(
@@ -173,8 +223,8 @@ class _OneUiSearchBarState extends State<OneUiSearchBar> {
           return Padding(
             padding: EdgeInsetsDirectional.only(
               start: 16 * scale,
-              end: 2 * scale,
-              top: compact ? 1 : 0,
+              end: endPadding * scale,
+              top: compact && !bottom ? 1 : 0,
             ),
             child: Row(
               children: [
@@ -194,34 +244,60 @@ class _OneUiSearchBarState extends State<OneUiSearchBar> {
                   ),
                   SizedBox(width: 8 * scale),
                 ],
-                Expanded(child: _input(style, colors, gradient)),
-                if (_controller.text.isNotEmpty)
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(top: compact && bottom ? 1 : 0),
+                    child: _input(style, colors, gradient),
+                  ),
+                ),
+                if (hasQuery)
                   OneUiTappable(
                     semanticsLabel: widget.clearLabel,
                     borderRadius: OneUiRadius.pillBorder,
                     onTap: widget.enabled ? _clear : null,
                     child: SizedBox(
                       width: 36 * scale,
-                      height: 36,
+                      height: fullHeight ? _searchPlateHeight : 36,
                       child: Center(
-                        child: _gradientForeground(
-                          iconGradient,
-                          OneUiIcon(
-                            OneUiIcons.close,
-                            size: 20 * scale,
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
+                        child: bottomTint == null
+                            ? _gradientForeground(
+                                iconGradient,
+                                OneUiIcon(
+                                  OneUiIcons.close,
+                                  size: 20 * scale,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              )
+                            : Opacity(
+                                opacity:
+                                    OneUiIconTheme.of(context).opacity ?? 1,
+                                child: CustomPaint(
+                                  size: Size.square(24 * scale),
+                                  painter: _BottomClearPainter(
+                                    bottomTint,
+                                    theme.isDark,
+                                    actions,
+                                  ),
+                                ),
+                              ),
                       ),
                     ),
                   ),
-                if (widget.showVoiceIcon || widget.onVoicePressed != null)
+                if (showVoice && (!bottom || !hasQuery))
                   _SearchVoiceButton(
                     gradient: iconGradient,
-                    compact: compact,
+                    icon: compact || bottom
+                        ? OneUiIcons.searchVoice
+                        : OneUiIcons.mic,
+                    color: bottomTint ?? _voiceTint(theme, compact),
                     label: widget.voiceLabel,
-                    slotWidth: (compact ? 36 : 40) * scale,
-                    verticalOffset: compact ? 1 / 9 : 0,
+                    slotWidth: (compact || bottom ? 36 : 40) * scale,
+                    slotHeight: fullHeight
+                        ? _searchPlateHeight
+                        : bottom
+                        ? 36
+                        : 40,
+                    verticalOffset: compact && !bottom ? 1 / 9 : 0,
                     size: 24 * scale,
                     onPressed: widget.enabled ? widget.onVoicePressed : null,
                   ),
@@ -232,7 +308,12 @@ class _OneUiSearchBarState extends State<OneUiSearchBar> {
                       ignoring: !widget.enabled,
                       child: ConstrainedBox(
                         constraints: BoxConstraints(maxWidth: width * .22),
-                        child: widget.trailing!,
+                        child: bottomTint == null
+                            ? widget.trailing!
+                            : OneUiIconTheme.merge(
+                                data: OneUiIconThemeData(color: bottomTint),
+                                child: widget.trailing!,
+                              ),
                       ),
                     ),
                   ),
@@ -250,6 +331,7 @@ class _OneUiSearchBarState extends State<OneUiSearchBar> {
         widget.useBlur,
         content,
         compact: compact,
+        actions: actions,
       ),
     );
     if (!compact) return field;
@@ -376,6 +458,9 @@ class _OneUiSearchBarState extends State<OneUiSearchBar> {
 
 // SESL search plate geometry.
 const _compactWidth = 245.0;
+// My Files home_search_view fixes the outer plate to 53dp, overriding
+// the drawable's intrinsic search_view_height used while editing.
+const _homePlateHeight = 53.0;
 const _searchPlateHeight = 52.0;
 const _searchPlateRadius = BorderRadius.all(Radius.circular(26));
 // 26.5px after the 40dp microphone slot on a 3x Galaxy display.
@@ -561,7 +646,10 @@ class _OneUiCollapsedSearchState extends State<OneUiCollapsedSearch>
               return SizedBox(
                 key: const ValueKey('one-ui-collapsed-search-track'),
                 width: width,
-                height: _searchPlateHeight,
+                height: widget.compact
+                    ? _homePlateHeight +
+                          (_searchPlateHeight - _homePlateHeight) * progress
+                    : _searchPlateHeight,
                 child: Row(
                   children: [
                     _backButton(leadingWidth, progress),
@@ -638,7 +726,7 @@ class _OneUiCollapsedSearchState extends State<OneUiCollapsedSearch>
       semanticsLabel: widget.hintText,
       borderRadius: OneUiRadius.pillBorder,
       child: Container(
-        height: _searchPlateHeight,
+        height: compact ? _homePlateHeight : _searchPlateHeight,
         padding: EdgeInsetsDirectional.only(
           start: (compact ? 16.5 : 20) * scale,
           end: 8 * scale,
@@ -709,7 +797,8 @@ class _OneUiCollapsedSearchState extends State<OneUiCollapsedSearch>
               if (widget.showVoiceIcon || widget.onVoicePressed != null)
                 _SearchVoiceButton(
                   gradient: compact ? null : gradient,
-                  compact: compact,
+                  icon: compact ? OneUiIcons.searchHomeVoice : OneUiIcons.mic,
+                  color: _voiceTint(theme, compact),
                   label: widget.voiceLabel,
                   size: (compact ? 24 : 32) * scale,
                   slotWidth: 40 * scale,
@@ -730,6 +819,7 @@ class _OneUiCollapsedSearchState extends State<OneUiCollapsedSearch>
             ],
           ),
         ),
+        home: compact,
         compact: compact,
       ),
     );
@@ -782,16 +872,34 @@ Widget _searchSurface(
   bool useBlur,
   Widget child, {
   required bool compact,
+  bool home = false,
+  OneUiSearchActionStyle actions = OneUiSearchActionStyle.standard,
 }) {
   final dark = colors.brightness == Brightness.dark;
-  final fillColor = dark
-      ? OneUiColors.darkComponent
+  final messages = actions == OneUiSearchActionStyle.messages;
+  final notes = actions == OneUiSearchActionStyle.notes;
+  final raised = messages || actions == OneUiSearchActionStyle.bottom;
+  final fillColor = messages
+      ? (dark ? const Color(0xFF1F1F1F) : const Color(0xE6FCFCFF))
+      : dark
+      ? compact
+            ? const Color(0xFF313131)
+            : OneUiColors.darkComponent
       : OneUiColors.lightForeground;
   final content = DecoratedBox(
     decoration: BoxDecoration(
       color: useBlur || gradient != null ? null : fillColor,
-      border: compact ? Border.all(color: colors.divider, width: 0.5) : null,
-      boxShadow: compact && !useBlur
+      border: home || notes || messages
+          ? Border.all(
+              color: messages && dark
+                  ? const Color(0xFF2D2D30)
+                  : colors.divider,
+              width: .5,
+            )
+          : null,
+      boxShadow: raised
+          ? OneUiElevation.medium.shadowsFor(colors.brightness)
+          : home && !useBlur
           ? const [
               BoxShadow(
                 color: Color(0x19000000),
@@ -834,17 +942,112 @@ Widget _searchSurface(
       : content;
 }
 
+Color _voiceTint(OneUiThemeData theme, bool compact) {
+  if (!compact) return theme.colorScheme.onSurfaceVariant;
+  return theme.isDark
+      ? OneUiColors.lightContainerBackground
+      : const Color(0xFF252528);
+}
+
+Color _bottomActionTint(
+  BuildContext context,
+  OneUiColorScheme colors,
+  OneUiSearchActionStyle actions,
+) {
+  final dark = colors.brightness == Brightness.dark;
+  final defaultInk = dark
+      ? OneUiColors.darkSettingsTitle
+      : OneUiColors.lightSettingsTitle;
+  final tint = OneUiIconTheme.of(context).color ?? colors.onSurface;
+  if (tint != defaultInk || MediaQuery.highContrastOf(context)) return tint;
+  return switch (actions) {
+    OneUiSearchActionStyle.contacts =>
+      dark ? const Color(0xFFEAEAEB) : const Color(0xFF010102),
+    OneUiSearchActionStyle.messages => defaultInk,
+    OneUiSearchActionStyle.notes =>
+      dark ? const Color(0xFFFAFAFF) : const Color(0xFF010102),
+    _ => dark ? const Color(0xFFE9E9EC) : const Color(0xFF252528),
+  };
+}
+
+// My Files BottomSearchView → sesl_ic_search_bottom_clear. The SearchView
+// color filter tints both paths while preserving the circle's source alpha.
+class _BottomClearPainter extends CustomPainter {
+  const _BottomClearPainter(this.tint, this.dark, this.actions);
+  final OneUiSearchActionStyle actions;
+  final Color tint;
+  final bool dark;
+
+  static final _circle = parseOneUiSvgPath(
+    'M0,12C0,5.373 5.373,0 12,0C18.627,0 24,5.373 24,12C24,18.627 '
+    '18.627,24 12,24C5.373,24 0,18.627 0,12Z',
+  );
+  static final _cross = parseOneUiSvgPath(
+    'M15.874,7.207C16.128,6.953 16.54,6.953 16.794,7.207C17.048,7.461 '
+    '17.048,7.873 '
+    '16.794,8.127L12.92,12L16.794,15.874L16.877,15.975C17.043,16.228 '
+    '17.015,16.57 16.794,16.793C16.54,17.046 16.128,17.046 '
+    '15.874,16.793L12,12.919L8.127,16.793L8.024,16.877C7.772,17.043 '
+    '7.429,17.015 7.207,16.793C6.953,16.539 6.953,16.128 '
+    '7.207,15.874L11.08,12L7.207,8.127L7.124,8.024C6.957,7.772 '
+    '6.985,7.429 7.207,7.207C7.429,6.985 7.772,6.957 '
+    '8.024,7.124L8.127,7.207L12,11.08L15.874,7.207Z',
+  );
+
+  // Phone and Contacts keep more fractional digits than SESL.
+  static final _contactsCircle = parseOneUiSvgPath(
+    'M0,12C0,5.37258 5.37258,0 12,0C18.6274,0 24,5.37258 24,12'
+    'C24,18.6274 18.6274,24 12,24C5.37258,24 0,18.6274 0,12Z',
+  );
+  static final _contactsCross = parseOneUiSvgPath(
+    'M15.8737,7.20673C16.1276,6.9529 16.5398,6.9529 16.7936,7.20673'
+    'C17.0475,7.46058 17.0475,7.87282 16.7936,8.12665L12.9196,11.9997'
+    'L16.7936,15.8737L16.8766,15.9753C17.0433,16.2275 17.0155,16.5705 '
+    '16.7936,16.7927C16.5398,17.0465 16.1276,17.0465 15.8737,16.7927'
+    'L11.9997,12.9186L8.12664,16.7927L8.02411,16.8767C7.77183,17.043 '
+    '7.42873,17.0147 7.20672,16.7927C6.95326,16.5389 6.95315,16.1275 '
+    '7.20672,15.8737L11.0798,11.9997L7.20672,8.12665L7.12372,8.02411'
+    'C6.95727,7.77184 6.98467,7.42879 7.20672,7.20673C7.42878,6.98468 '
+    '7.77182,6.95728 8.02411,7.12372L8.12664,7.20673L11.9997,11.0798'
+    'L15.8737,7.20673Z',
+  );
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24, size.height / 24);
+    final contacts = actions == OneUiSearchActionStyle.contacts;
+    final plate = actions == OneUiSearchActionStyle.messages
+        ? (dark ? const Color(0x1AFCFCFF) : const Color(0x0D17171A))
+        : tint.withValues(alpha: tint.a * (dark ? 26 : 13) / 255);
+    final paint = Paint()..color = plate;
+    canvas.drawPath(contacts ? _contactsCircle : _circle, paint);
+    canvas.drawPath(contacts ? _contactsCross : _cross, paint..color = tint);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_BottomClearPainter oldDelegate) =>
+      tint != oldDelegate.tint ||
+      dark != oldDelegate.dark ||
+      actions != oldDelegate.actions;
+}
+
 class _SearchVoiceButton extends StatelessWidget {
   const _SearchVoiceButton({
+    required this.icon,
     required this.gradient,
     required this.onPressed,
-    required this.compact,
+    required this.color,
     required this.label,
     this.size = 24,
     this.slotWidth = 40,
+    this.slotHeight = 40,
     this.verticalOffset = 0,
   });
-  final bool compact;
+  final OneUiIconData icon;
+  final Color color;
+  final double slotHeight;
   final String label;
   final double size;
   final double slotWidth;
@@ -860,21 +1063,13 @@ class _SearchVoiceButton extends StatelessWidget {
     onTap: onPressed,
     child: SizedBox(
       width: slotWidth,
-      height: 40,
+      height: slotHeight,
       child: Center(
         child: Transform.translate(
           offset: Offset(0, verticalOffset),
           child: _gradientForeground(
             gradient,
-            OneUiIcon(
-              compact ? OneUiIcons.searchVoice : OneUiIcons.mic,
-              size: size,
-              color: compact
-                  ? (OneUiTheme.of(context).isDark
-                        ? OneUiColors.lightContainerBackground
-                        : const Color(0xFF252528))
-                  : OneUiTheme.of(context).colorScheme.onSurfaceVariant,
-            ),
+            OneUiIcon(icon, size: size, color: color),
           ),
         ),
       ),

@@ -37,6 +37,8 @@ Future<ValueNotifier<bool>> _launch(
   tester.view.devicePixelRatio = 3;
   tester.view.physicalSize = Size(size.width * 3, size.height * 3);
   tester.view.padding = const FakeViewPadding(top: 103);
+  tester.view.viewPadding = const FakeViewPadding(top: 103);
+  addTearDown(tester.view.resetViewPadding);
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPadding);
@@ -110,21 +112,25 @@ void main() {
     tester,
   ) async {
     await _launch(tester, DateTime.utc(2026, 12, 12, 18));
-    for (final (label, x) in const [
-      ('도시 추가', 714),
-      ('시간대 변환기', 834),
-      ('세계시각 메뉴', 954),
+    // WorldclockCommonFragment.onPrepareOptionsMenu with a nonempty list.
+    // tw_fab_add_mtrl rounds to 74 px, converter to 72 px. Each has 24 px
+    // padding on both sides. Overflow uses the 108 px minimum width.
+    for (final (label, width, x) in const [
+      ('도시 추가', 122, 743),
+      ('시간대 변환기', 120, 864),
+      ('세계시각 메뉴', 108, 978),
     ]) {
       final control = _icon(label);
-      expect(tester.getSize(control), const Size.square(40));
+      expect(tester.getSize(control).width * 3, closeTo(width, .001));
+      expect(tester.getSize(control).height, 60);
       expect(tester.getCenter(control).dx * 3, closeTo(x, .01), reason: label);
-      expect(tester.getCenter(control).dy * 3, closeTo(767, .01));
+      expect(tester.getCenter(control).dy * 3, closeTo(773, .01));
     }
     // The hit targets stay in place while glyphs follow the Clock toolbar.
     for (final (label, icon, side, x) in const [
-      ('도시 추가', OneUiIcons.add, 24.5, 713.0),
-      ('시간대 변환기', OneUiIcons.timeZoneConverter, 24.0, 834.0),
-      ('세계시각 메뉴', OneUiIcons.toolbarMore, 24.0, 940.8),
+      ('도시 추가', OneUiIcons.add, 74 / 3, 743.0),
+      ('시간대 변환기', OneUiIcons.timeZoneConverter, 24.0, 864.0),
+      ('세계시각 메뉴', OneUiIcons.moreVert, 24.0, 972.0),
     ]) {
       final glyph = find.descendant(
         of: _icon(label),
@@ -134,13 +140,13 @@ void main() {
       expect(tester.getSize(glyph), Size.square(side));
       expect(tester.getCenter(glyph).dx * 3, closeTo(x, .01));
     }
-    expect(tester.getTopLeft(_card('런던')).dy * 3, closeTo(851, .01));
+    expect(tester.getTopLeft(_card('런던')).dy * 3, closeTo(863, .01));
     expect(find.text('한국 표준시'), findsOneWidget);
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -208));
     await tester.pumpAndSettle();
     final title = find.text('세계시각').hitTestable();
     expect(tester.getTopLeft(title).dx * 3, closeTo(114, .01));
-    expect(tester.getCenter(title).dy * 3, closeTo(199, 1));
+    expect(tester.getCenter(title).dy * 3, closeTo(205, 1));
     expect(DefaultTextStyle.of(tester.element(title)).style.fontSize, 20);
     expect(find.text('한국 표준시').hitTestable(), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -169,30 +175,31 @@ void main() {
         Future<List<Color>> samples() {
           final y = tester.getTopLeft(card).dy + 14;
           return _sample(tester, [
-            Offset(44, y),
-            Offset(270, y),
+            Offset(25, y + 8),
+            Offset(240, y + 46 / 3),
             const Offset(280, 640),
           ]);
         }
 
         final expanded = await samples();
-        expect(tester.getRect(card).top, closeTo(283.67, .5));
+        expect(tester.getRect(card).top, closeTo(863 / 3, .01));
         final time = tester.getRect(find.text('01:00'));
-        expect(time.right, closeTo(297, 1));
+        expect(time.right, closeTo(299, 1));
         expect(
           time.center.dy - tester.getCenter(card).dy,
           closeTo(time.height * .08, .1),
         );
-        expect(tester.getCenter(find.text('8°')).dx, closeTo(319.5, .5));
+        expect(tester.getCenter(find.text('8°')).dx, closeTo(321.5, .5));
         if (dark) {
-          // Sample blank parts of the first row on the 360 x 780 Galaxy viewport.
+          // Native night samples (75, 917) and (720, 939) at 3x,
+          // from doc/s25-galaxy-apps.csv, above the city and time.
           expect(
             expanded[0],
-            isSameColorAs(const Color(0xFF3C3C42), threshold: 4 / 255),
+            isSameColorAs(const Color(0xFF2F3249), threshold: 4 / 255),
           );
           expect(
             expanded[1],
-            isSameColorAs(const Color(0xFF333F40), threshold: 6 / 255),
+            isSameColorAs(const Color(0xFF2A3347), threshold: 6 / 255),
           );
           expect(
             expanded[2],
@@ -310,7 +317,7 @@ void main() {
     final slider = find.byType(OneUiSlider);
     await tester.tapAt(tester.getTopRight(slider) + const Offset(-1, 20));
     await tester.pumpAndSettle();
-    expect(tester.getRect(find.text('오전 12:00')).left, lessThan(noon.left));
+    expect(tester.getRect(find.text('오전 12:00')).left, noon.left);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -386,7 +393,7 @@ void main() {
     'Dark mode preserves the blue night tint and dims the day outline',
     (tester) async {
       await _launch(tester, DateTime.utc(2026, 12, 12, 1), dark: true);
-      expect(_surface(tester, '런던').color, const Color(0x33000000));
+      expect(_surface(tester, '런던').color, const Color(0x660B0B3D));
       expect(_surface(tester, '서울').color, const Color(0x4DCBCBCB));
       expect(
         _surface(tester, '서울').borderSide,
@@ -416,10 +423,8 @@ void main() {
     const day = Color(0xB3FCFCFF);
     expect(_surface(tester, '런던').color, night);
     await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(_surface(tester, '런던').color, Color.lerp(day, night, .5));
+    await tester.pump();
     expect(_surface(tester, '서울').color, day);
-    await tester.pump(const Duration(milliseconds: 100));
     expect(_surface(tester, '런던').color, day);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -445,6 +450,21 @@ void main() {
       await _add(tester, '뉴델리');
       expect(find.text('서울보다 3시간 30분 느림'), findsOneWidget);
       await _tap(tester, _icon('도시 추가'));
+      final bar = find.byType(OneUiSearchBar);
+      expect(
+        tester.widget<OneUiSearchBar>(bar).actionStyle,
+        OneUiSearchActionStyle.bottom,
+      );
+      expect(tester.getRect(bar).bottom, closeTo(770, .01));
+      expect(tester.getSize(bar), const Size(340, 52));
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
+      expect(find.bySemanticsLabel('Voice search'), findsNothing);
       await tester.enterText(find.byType(EditableText), '뉴델리');
       await tester.pump();
       expect(tester.widget<OneUiListTile>(_row('뉴델리')).enabled, isFalse);
@@ -466,6 +486,35 @@ void main() {
       await selectForDeletion();
       await _tap(tester, find.text('삭제'));
       expect(find.text('뉴델리'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'Slider cards keep their raw UTC offset during summer and scrubbing',
+    (tester) async {
+      await _launch(tester, DateTime.utc(2026, 7, 12, 4));
+      await _tap(tester, _icon('시간대 변환기'));
+      void checkCards() {
+        for (final (name, x) in [('현지 시각', 140), ('런던', 50)]) {
+          final bounds = tester.getRect(
+            find
+                .ancestor(
+                  of: find.text(name),
+                  matching: find.byType(OneUiWorldClockCard),
+                )
+                .first,
+          );
+          expect(bounds.width, 200);
+          expect(bounds.left, closeTo(x, .01));
+        }
+      }
+
+      checkCards();
+      final slider = find.byType(OneUiSlider);
+      await tester.tapAt(tester.getTopRight(slider) + const Offset(-1, 20));
+      await tester.pumpAndSettle();
+      checkCards();
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

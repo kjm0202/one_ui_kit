@@ -74,6 +74,155 @@ Future<void> _waitForDisplay(WidgetTester tester, String stage) async {
   await _checkpoint(tester, '$stage-resized');
 }
 
+// Check the physical hit edges on a real viewport. The S25 measurements are
+// tested separately at 3x density. The toolbar may shrink in short windows.
+Future<void> _settingsJourney(WidgetTester tester) async {
+  await _tap(tester, find.text('연결').first);
+  final back = find.descendant(
+    of: find.byType(OneUiSliverAppBar),
+    matching: find.byType(OneUiTappable),
+  );
+  expect(back, findsOneWidget);
+  final box = tester.getRect(back);
+  final glyph = find.descendant(of: back, matching: find.byType(OneUiIcon));
+  expect(box.width, 60);
+  final rtl = Directionality.of(tester.element(back)) == TextDirection.rtl;
+  final center = tester.getCenter(glyph).dx;
+  expect(rtl ? box.right - center : center - box.left, closeTo(36, .01));
+  final wifi = find.byWidgetPredicate(
+    (w) => w is OneUiSwitch && w.semanticsLabel == 'Wi-Fi',
+  );
+  expect(tester.getSize(wifi).width, 45);
+  final before = tester.widget<OneUiSwitch>(wifi).value;
+  final bounds = tester.getRect(wifi);
+  // 13dp of blank leading space is part of the Settings switch target.
+  await tester.tapAt(
+    Offset(rtl ? bounds.right - 2 : bounds.left + 2, bounds.center.dy),
+  );
+  await _settle(tester);
+  expect(tester.widget<OneUiSwitch>(wifi).value, !before);
+  await _checkpoint(tester, 'connections');
+  await tester.tapAt(Offset(rtl ? box.right - 2 : box.left + 2, box.center.dy));
+  await _settle(tester);
+  expect(wifi, findsNothing);
+}
+
+Future<void> _clockJourney(WidgetTester tester) async {
+  final more = find.byWidgetPredicate(
+    (w) => w is OneUiIconButton && w.tooltip == '알람 더보기',
+  );
+  final add = find.byWidgetPredicate(
+    (w) => w is OneUiIconButton && w.tooltip == '알람 추가',
+  );
+  final dpr = tester.view.devicePixelRatio;
+  final icon = find.descendant(of: add, matching: find.byType(OneUiIcon));
+  expect(tester.getSize(icon).width * dpr, closeTo((24.5 * dpr).round(), .01));
+  await _tap(tester, more);
+  await _tap(tester, find.text('정렬'));
+  final pop = _key('alarm-sort-popup');
+  final tick = find.descendant(of: pop, matching: find.byType(OneUiIcon));
+  expect(tester.getSize(tick), const Size.square(20));
+  final panel = tester.widget<Container>(pop);
+  final border =
+      (panel.foregroundDecoration! as BoxDecoration).border! as Border;
+  expect(border.top.width * dpr, closeTo(2, .001));
+  final r = tester.getRect(pop);
+  expect(r.top, greaterThanOrEqualTo(tester.view.padding.top / dpr));
+  expect(r.bottom, lessThanOrEqualTo(tester.view.physicalSize.height / dpr));
+  await _checkpoint(tester, 'alarm-sort');
+  await _tap(tester, find.text('직접 설정한 순서'));
+  expect(pop, findsNothing);
+}
+
+Future<void> _filesJourney(WidgetTester tester) async {
+  final home = _key('one-ui-collapsed-search-track');
+  expect(tester.getSize(home).height, 53);
+  final mic = find.byWidgetPredicate(
+    (w) => w is OneUiIcon && w.icon == OneUiIcons.searchHomeVoice,
+  );
+  expect(tester.getSize(mic), const Size.square(24));
+  expect(
+    tester.getCenter(mic).dy - tester.getTopLeft(home).dy,
+    closeTo(79 / 3, .01),
+  );
+  expect(mic.hitTestable(), findsOneWidget);
+  await _tap(tester, _action('검색'));
+  final bar = find.byType(OneUiSearchBar);
+  final voice = _action('음성 검색');
+  final clear = _action('검색어 지우기');
+  final more = find.descendant(of: bar, matching: _action('더보기'));
+  final rect = tester.getRect(bar);
+  final slot = tester.getRect(voice);
+  expect(slot.size, const Size.square(36));
+  expect(rect.right - tester.getRect(more).right, closeTo(14, .01));
+  await tester.enterText(
+    find.descendant(of: bar, matching: find.byType(EditableText)),
+    'PDF',
+  );
+  await _settle(tester);
+  expect(voice, findsNothing);
+  expect(tester.getRect(clear).left, closeTo(slot.left, .01));
+  expect(tester.getSize(clear), slot.size);
+  await _checkpoint(tester, 'files-clear');
+  await _tap(tester, clear);
+  expect(voice, findsOneWidget);
+  expect(clear, findsNothing);
+  FocusManager.instance.primaryFocus?.unfocus();
+  await _settle(tester);
+  await tester.binding.handlePopRoute();
+  await _settle(tester);
+  expect(home, findsOneWidget);
+}
+
+Future<void> _searchJourney(
+  WidgetTester tester,
+  String tooltip,
+  OneUiSearchActionStyle expected,
+) async {
+  Finder iconButton(String name) =>
+      find.byWidgetPredicate((w) => w is OneUiIconButton && w.tooltip == name);
+  await _tap(tester, iconButton(tooltip));
+  final bar = find.byType(OneUiSearchBar);
+  final input = tester.widget<OneUiSearchBar>(bar);
+  expect(input.actionStyle, expected);
+  expect(tester.getSize(bar).height, 52);
+  final edit = find.descendant(of: bar, matching: find.byType(EditableText));
+  await tester.enterText(edit, 'ㄱ');
+  await _settle(tester);
+  final clear = find.descendant(of: bar, matching: _action(input.clearLabel));
+  expect(clear.hitTestable(), findsOneWidget);
+  expect(tester.getSize(clear).width, 36);
+  await _checkpoint(tester, 'search-${expected.name}');
+  await _tap(tester, clear);
+  expect(tester.widget<EditableText>(edit).controller.text, isEmpty);
+  FocusManager.instance.primaryFocus?.unfocus();
+  await _settle(tester);
+  if (expected == OneUiSearchActionStyle.notes) {
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+  } else {
+    await _tap(tester, iconButton('검색 닫기'));
+  }
+  expect(bar, findsNothing);
+}
+
+Future<void> _messagesJourney(WidgetTester tester) async {
+  await _tap(tester, find.widgetWithText(OneUiConversationTile, '디자인 팀'));
+  final bar = find.byType(OneUiConversationBar);
+  final back = find.descendant(of: bar, matching: _action('뒤로'));
+  final more = find.descendant(of: bar, matching: _action('대화 더보기'));
+  final media = MediaQuery.of(tester.element(bar));
+  final height = media.size.height >= 442 ? 60.0 : 56.0;
+  expect(tester.getSize(back).width, 60);
+  expect(tester.getSize(more).width, 36);
+  final available = media.orientation == Orientation.landscape ? 56.0 : 63.0;
+  expect(tester.getSize(back).height, height.clamp(0, available));
+  expect(tester.getSize(more).height, height.clamp(0, available));
+  await _checkpoint(tester, 'messages-thread');
+  await _tap(tester, back);
+  expect(bar, findsNothing);
+}
+
 Future<void> _galleryJourney(WidgetTester tester) async {
   const fold = bool.fromEnvironment('FOLD_DURING_GALLERY');
   await _tap(tester, _action('메뉴'));
@@ -165,7 +314,20 @@ void main() {
       expect(ModalRoute.settingsOf(context)?.name, app.launchRoute);
       expect(OneUiTheme.of(context).brightness, system);
       await _checkpoint(tester, app.slug);
+      if (app == GalaxyApp.settings) await _settingsJourney(tester);
       if (app == GalaxyApp.gallery) await _galleryJourney(tester);
+      if (app == GalaxyApp.files) await _filesJourney(tester);
+      if (app == GalaxyApp.messages) {
+        await _messagesJourney(tester);
+        await _searchJourney(tester, '대화 검색', OneUiSearchActionStyle.messages);
+      }
+      if (app == GalaxyApp.contacts) {
+        await _searchJourney(tester, '연락처 검색', OneUiSearchActionStyle.contacts);
+      }
+      if (app == GalaxyApp.notes) {
+        await _searchJourney(tester, '노트 검색', OneUiSearchActionStyle.notes);
+      }
+      if (app == GalaxyApp.clock) await _clockJourney(tester);
       if (ios) {
         expect(exit.hitTestable(), findsOneWidget);
         final rect = tester.getRect(exit);

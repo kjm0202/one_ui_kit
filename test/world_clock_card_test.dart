@@ -95,7 +95,7 @@ void main() {
     expect(layers.map((w) => w.backdropGroupKey), everyElement(same(group)));
     expect(
       tester.widgetList<OneUiBlurSurface>(surface).map((w) => w.color),
-      const [Color(0x4DCBCBCB), Color(0x33000000)],
+      const [Color(0x4DCBCBCB), Color(0x660B0B3D)],
     );
     expect(tester.getSize(surface.first), const Size(340, 116));
     expect(find.text('17:59'), findsOneWidget);
@@ -111,7 +111,7 @@ void main() {
       tester,
     ) async {
       Widget city(DateTime time) => _host(
-        OneUiWorldClockCard(city: 'Paris', time: time),
+        OneUiWorldClockCard.converter(city: 'Paris', time: time, isLocal: true),
         reduced: reduced,
       );
       await tester.pumpWidget(city(day));

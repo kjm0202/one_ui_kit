@@ -149,7 +149,9 @@ void main() {
         const Duration(milliseconds: 650),
       );
       await tester.pumpAndSettle();
-      expect(tester.getTopLeft(card).dy - collapsedTop, closeTo(190, 2));
+      // SeslAppBarHelper uses the 34% height tier at 780 dp. This host
+      // has zero top inset and one physical pixel per logical pixel.
+      expect(tester.getTopLeft(card).dy, (780 * .34).floorToDouble());
       final title = find.descendant(
         of: find.byType(OneUiEnlargedHeader),
         matching: find.text('연결'),
@@ -161,7 +163,12 @@ void main() {
       final wifi = find
           .descendant(of: page, matching: find.byType(OneUiSwitch))
           .first;
-      expect(tester.getSize(wifi), const Size(50, 44));
+      // sesl_switch_preference_screen_widget_divider includes the 13 dp
+      // start inset and spans the full 196 px S25 Wi-Fi row.
+      final target = tester.getRect(wifi);
+      expect(target.width, 13 + 32);
+      expect(target.height, closeTo(196 / 3, .001));
+      expect(target.right, 360 - 10 - 22);
       await tester.tap(wifi);
       await tester.pumpAndSettle();
       expect(tester.widget<OneUiSwitch>(wifi).value, isFalse);

@@ -103,7 +103,7 @@ void main() {
     expect(tester.getSize(find.text(noteTitle)).height, closeTo(72, .01));
     expect(
       tester.getTopLeft(find.text(noteTitle)).dy,
-      tester.getBottomLeft(find.byKey(noteCover)).dy + 10,
+      tester.getBottomLeft(find.byKey(noteCover)).dy + 8,
     );
     expect(
       tester.getCenter(find.text('Today')).dx,

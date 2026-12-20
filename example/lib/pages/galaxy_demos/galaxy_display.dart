@@ -5,6 +5,7 @@ import 'package:one_ui_kit/one_ui_kit.dart';
 
 import '../../catalog/registry.dart' show GalaxyApp;
 import 'galaxy_screen.dart';
+import 'galaxy_settings_switch_screen.dart';
 
 const _displaySurface = Color(0xFFF3F3F5);
 
@@ -205,6 +206,7 @@ class _GalaxyDisplayDemoState extends State<GalaxyDisplayDemo> {
         edgeToEdgeList: true,
         surfaceColor: useLightPalette ? _displaySurface : null,
         body: OneUiCollapsingList(
+          adaptiveHeader: true,
           title: '디스플레이',
           expandedTitle: _displayHeading(theme, '디스플레이'),
           startCollapsed: true,
@@ -322,33 +324,38 @@ class _GalaxyDisplayDemoState extends State<GalaxyDisplayDemo> {
                 ),
               ),
             const SizedBox(height: 20),
-            OneUiCardGroup.settings(
-              children: [
-                OneUiListTile.settings(
-                  title: '부드러운 모션 및 화면 전환',
-                  subtitle: settings.motion,
-                  onTap: _selectMotion,
-                ),
-                OneUiListTile.settings(
+            settingsSwitchGroup(context, [
+              OneUiListTile.settings(
+                title: '부드러운 모션 및 화면 전환',
+                subtitle: settings.motion,
+                minHeight: 196 / 3,
+                onTap: _selectMotion,
+              ),
+              GalaxySettingsSwitchScreen(
+                content: OneUiListTile.settings(
                   title: '편안하게 화면 보기',
                   subtitle: settings.comfortMode,
                   onTap: () => _chooseMode(comfort: true),
-                  showVerticalDivider: true,
-                  trailing: OneUiSwitch(
-                    compact: true,
-                    semanticsLabel: '편안하게 화면 보기',
-                    value: settings.eyeComfort,
-                    onChanged: (value) =>
-                        setState(() => settings.eyeComfort = value),
+                  minHeight: 196 / 3,
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    MediaQuery.sizeOf(context).width < 251 ? 12 : 18,
+                    7,
+                    2,
+                    7,
                   ),
                 ),
-                OneUiListTile.settings(
-                  title: '화면 모드',
-                  subtitle: settings.screenMode,
-                  onTap: () => _chooseMode(comfort: false),
-                ),
-              ],
-            ),
+                label: '편안하게 화면 보기',
+                value: settings.eyeComfort,
+                onChanged: (value) =>
+                    setState(() => settings.eyeComfort = value),
+              ),
+              OneUiListTile.settings(
+                title: '화면 모드',
+                subtitle: settings.screenMode,
+                minHeight: 196 / 3,
+                onTap: () => _chooseMode(comfort: false),
+              ),
+            ]),
             const SizedBox(height: 20),
             OneUiCardGroup.settings(
               footerWidget: Padding(
@@ -466,7 +473,13 @@ class _CameraAreaState extends State<_CameraArea> {
               for (final app in GalaxyDisplaySettings.cameraApps)
                 OneUiListTile.settings(
                   title: app.ko,
-                  leading: app.leadingIcon,
+                  // AppPicker IconFramePadding (2 + 60) and title/sublabel.
+                  leading: SizedBox.square(
+                    dimension: 28,
+                    child: app.leadingIcon,
+                  ),
+                  padding: const EdgeInsetsDirectional.fromSTEB(18, 0, 22, 0),
+                  minHeight: 68,
                   subtitle: apps[app.ko],
                   subtitleStyle: const TextStyle(fontSize: 13, height: 17 / 13),
                   onTap: () async {
@@ -547,6 +560,7 @@ class _SizePreviewState extends State<_SizePreview> {
         }),
       ),
       body: OneUiCollapsingList(
+        adaptiveHeader: true,
         title: title,
         showBack: true,
         expandedTitle: _displayHeading(theme, title),
@@ -676,7 +690,7 @@ class _SizeControl extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = OneUiTheme.of(context);
     final colors = theme.colorScheme;
-    final light = !theme.isDark && !MediaQuery.highContrastOf(context);
+    final highContrast = MediaQuery.highContrastOf(context);
     final label = fonts ? '글자 크기' : '화면 크기';
     Widget step(int delta) {
       final next = value + delta;
@@ -689,11 +703,11 @@ class _SizeControl extends StatelessWidget {
             : increase
             ? OneUiIcons.add
             : OneUiIcons.remove,
-        color: fonts || !light
+        color: fonts || highContrast
             ? null
             : increase
-            ? const Color(0xff009934)
-            : const Color(0xffff211c),
+            ? const Color(0xff00a53c)
+            : const Color(0xffdc2217),
         iconWidget: fonts
             ? FittedBox(
                 fit: BoxFit.scaleDown,
@@ -1145,7 +1159,8 @@ class _AppearancePreview extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(height: 23),
+              // Keep the thumbnail at y=355px after the 64 dp S25 app bar.
+              const SizedBox(height: 19),
               CustomPaint(
                 size: const Size(85, 165),
                 painter: _SettingsPreviewPainter(dark),

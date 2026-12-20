@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:one_ui_kit/one_ui_kit.dart';
 
+import 'galaxy_clock_toolbar.dart';
 import 'galaxy_screen.dart';
 
 class GalaxyStopwatch extends StatefulWidget {
@@ -86,7 +87,9 @@ class _GalaxyStopwatchState extends State<GalaxyStopwatch> {
     final ink = theme.colorScheme.onSurface;
     final subtleDots = !theme.isDark && !MediaQuery.highContrastOf(context);
     return _CounterLayout(
-      actionsOffset: 4,
+      toolbarHeight: 64,
+      toolbarTop: 8,
+      toolbarEnd: 16.67,
       actions: [
         if (running || _watch.elapsed > Duration.zero || _laps.isNotEmpty)
           OneUiIconButton(
@@ -676,6 +679,18 @@ class _GalaxyTimerState extends State<GalaxyTimer> {
 
   Widget _setup(BuildContext context) {
     final theme = OneUiTheme.of(context);
+    // TimerPresetAdapter.setPresetItem replaces timer_preset_item_bg_new.
+    // Both add_timer_preset_item_*_layered resources draw the fill twice.
+    final layer = theme.isDark
+        ? const Color(0x992A2A2A)
+        : const Color(0x99FFFFFF);
+    final fill = Color.alphaBlend(layer, layer);
+    final outline = theme.isDark
+        ? const Color(0xFF3A3A3D)
+        : const Color(0xFFE4E4E7);
+    final selected = theme.isDark
+        ? const Color(0xFF8587FE)
+        : const Color(0xFF6060E6);
     final dot = DecoratedBox(
       decoration: BoxDecoration(
         color: theme.colorScheme.onSurface,
@@ -748,13 +763,11 @@ class _GalaxyTimerState extends State<GalaxyTimer> {
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: theme.isDark
-                            ? const Color(0xFF35353C)
-                            : const Color(0xFFF9F9FB),
+                        color: fill,
                         borderRadius: BorderRadius.circular(26),
-                        border: theme.isDark
-                            ? null
-                            : Border.all(color: const Color(0xFFE3E3E6)),
+                        border: Border.all(
+                          color: _preset == value ? selected : outline,
+                        ),
                         boxShadow: const [
                           BoxShadow(
                             color: Color(0x11000000),
@@ -874,30 +887,26 @@ class _GalaxyTimerState extends State<GalaxyTimer> {
     final left = _left;
     final setup = _remaining == null;
     final running = _watch.isRunning;
+    final metrics = OneUiAppBarMetrics.of(context);
+    // TimerFragmentHelper: preset creation stays in overflow in setup.
+    // Running timers add refresh and plus. This single-timer demo keeps
+    // its one-minute action on the latter.
     return _CounterLayout(
-      actionsOffset: 2,
+      toolbarHeight: metrics.toolbarHeight + metrics.topPadding,
+      toolbarTop: metrics.topPadding,
+      toolbarEnd: 16,
       actions: [
-        if (!setup)
-          OneUiIconButton(
-            icon: OneUiIcons.refresh,
-            tooltip: '다시 시작',
-            size: 40,
-            onPressed: _restart,
-          ),
-        if (!setup && _preset.inMinutes < 24 * 60 - 1)
-          OneUiIconButton(
-            icon: OneUiIcons.add,
-            tooltip: '1분 추가',
-            size: 40,
-            onPressed: _addMinute,
-          ),
-        OneUiIconButton(
-          key: _menu,
-          icon: OneUiIcons.moreVert,
-          tooltip: '타이머 더보기',
-          size: 40,
-          onPressed: _options,
-        ),
+        for (final action in clockToolbarActions(
+          context,
+          onRestart: setup ? null : _restart,
+          finished: left == Duration.zero,
+          addLabel: '1분 추가',
+          onAdd: !setup && _preset.inMinutes < 24 * 60 - 1 ? _addMinute : null,
+          moreLabel: '타이머 더보기',
+          moreKey: _menu,
+          onMore: _options,
+        ))
+          SizedBox.fromSize(size: action.preferredSize, child: action),
       ],
       controls: Padding(
         padding: const EdgeInsets.only(bottom: 1),
@@ -936,13 +945,17 @@ class _GalaxyTimerState extends State<GalaxyTimer> {
 class _CounterLayout extends StatelessWidget {
   const _CounterLayout({
     required this.actions,
-    required this.actionsOffset,
+    required this.toolbarHeight,
+    required this.toolbarTop,
+    required this.toolbarEnd,
     required this.controls,
     required this.child,
   });
 
   final List<Widget> actions;
-  final double actionsOffset;
+  final double toolbarHeight;
+  final double toolbarTop;
+  final double toolbarEnd;
   final Widget controls;
   final Widget child;
 
@@ -957,11 +970,11 @@ class _CounterLayout extends StatelessWidget {
         child: Column(
           children: [
             SizedBox(
-              height: 64,
+              height: toolbarHeight,
               child: Padding(
                 padding: EdgeInsetsDirectional.only(
-                  top: actionsOffset * 2,
-                  end: 16.67,
+                  top: toolbarTop,
+                  end: toolbarEnd,
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,

@@ -13,7 +13,8 @@ enum OneUiAlbumCardStyle {
   /// Square cover with a caption underneath.
   legacy,
 
-  /// Two-column portrait album grid in the Galaxy Gallery app.
+  /// Galaxy Gallery's portrait grid (MX_ALBUM_BLUR). Disabling filter effects
+  /// in the theme keeps the same grid geometry.
   gallery,
 
   /// A Gallery collection such as Recent or Favorites. Use a neutral cover
@@ -40,12 +41,19 @@ class OneUiAlbumCard extends StatelessWidget {
     this.subtitle,
     this.cover,
     this.coverImage,
+    this.emptyCover,
     this.style = OneUiAlbumCardStyle.legacy,
     this.size = OneUiAlbumCardSize.big,
     this.width,
     this.onTap,
     this.semanticsLabel,
   }) : assert(cover == null || coverImage == null),
+       assert(
+         emptyCover == null ||
+             (style == OneUiAlbumCardStyle.gallery &&
+                 cover == null &&
+                 coverImage == null),
+       ),
        assert(width == null || (width > 0 && width < double.infinity));
 
   /// The album name.
@@ -62,6 +70,10 @@ class OneUiAlbumCard extends StatelessWidget {
   /// while scrolling. Use [cover] for a custom crop or a composite preview.
   final ImageProvider<Object>? coverImage;
 
+  /// Placeholder for an empty [OneUiAlbumCardStyle.gallery] album. It fills
+  /// only the area above the caption. Use instead of [cover] or [coverImage].
+  final Widget? emptyCover;
+
   /// Whether the caption overlays or follows the cover.
   final OneUiAlbumCardStyle style;
 
@@ -77,8 +89,9 @@ class OneUiAlbumCard extends StatelessWidget {
   /// Optional accessible label.
   final String? semanticsLabel;
 
-  static const _galleryRadius = BorderRadius.all(Radius.circular(22));
-  static const _galleryBlurRadius = BorderRadius.all(Radius.circular(12));
+  // AlbumsViewHolderFactory uses MX_ALBUM_BLUR for both the grid layout and
+  // setThumbnailShape. The 22dp radius belongs to a separate grid layout.
+  static const _galleryRadius = BorderRadius.all(Radius.circular(12));
   static const _gallerySigma = 7.0;
 
   @override
@@ -127,6 +140,7 @@ class OneUiAlbumCard extends StatelessWidget {
           PositionedDirectional(
             start: 0,
             end: 0,
+            top: emptyCover == null ? null : 0,
             bottom: 0,
             child: _modernCaption(
               captionStyle,
@@ -268,41 +282,71 @@ class OneUiAlbumCard extends StatelessWidget {
     final factor = big ? 1.0 : 2 / 3;
     final inset = gallery ? 6.0 : 8 * factor;
     final collection = style == OneUiAlbumCardStyle.galleryCollection;
-    final caption = Container(
-      constraints: BoxConstraints(minHeight: big ? 71 : 47),
-      padding: EdgeInsets.fromLTRB(inset, 0, inset, gallery ? 6 : 6 * factor),
-      alignment: Alignment.bottomCenter,
-      decoration: collection
-          ? null
-          : const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x00000000), Color(0xCC000000)],
-              ),
-            ),
-      // S25 Gallery insets the caption by 6 dp and uses a 100 px two-line
-      // title area at 3 px/dp. Larger fonts can grow upward into the cover.
-      child: SizedBox(
-        width: double.infinity,
-        child: _caption(
-          titleStyle: titleStyle,
-          alignTitle:
-              gallery &&
-              !largeText &&
-              OneUiTypography.usesNarrowHangul(titleStyle, text: title),
-          subtitleStyle: theme.textTheme.body.copyWith(
-            fontSize: gallery ? 10 : 12 * factor,
-            height: gallery ? 14 / 10 : 4 / 3,
-            color: collection
-                ? theme.colorScheme.onSurfaceVariant
-                : OneUiColors.white,
-          ),
-          gap: gallery ? 4 / 3 : 3 * factor,
-          alignment: CrossAxisAlignment.center,
-          largeText: largeText,
-        ),
+    const shade = BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0x00000000), Color(0xCC000000)],
       ),
+    );
+    final padding = EdgeInsets.fromLTRB(
+      inset,
+      0,
+      inset,
+      gallery ? 6 : 6 * factor,
+    );
+    // S25 Gallery insets the caption by 6 dp and uses a 100 px two-line
+    // title area at 3 px/dp. Larger fonts can grow upward into the cover.
+    final labels = SizedBox(
+      width: double.infinity,
+      child: _caption(
+        titleStyle: titleStyle,
+        alignTitle:
+            gallery &&
+            !largeText &&
+            OneUiTypography.usesNarrowHangul(titleStyle, text: title),
+        subtitleStyle: theme.textTheme.body.copyWith(
+          fontSize: gallery ? 10 : 12 * factor,
+          height: gallery ? 14 / 10 : 4 / 3,
+          color: collection
+              ? theme.colorScheme.onSurfaceVariant
+              : OneUiColors.white,
+        ),
+        gap: gallery ? 4 / 3 : 3 * factor,
+        alignment: CrossAxisAlignment.center,
+        largeText: largeText,
+      ),
+    );
+    final minimum = big ? 71.0 : 47.0;
+    if (emptyCover case final placeholder?) {
+      // emptyAlbumViewStub is constrained above title_container. Measure
+      // the caption first so large text leaves less space for the artwork.
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: minimum,
+            child: const DecoratedBox(decoration: shade),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: placeholder),
+              Padding(padding: padding, child: labels),
+            ],
+          ),
+        ],
+      );
+    }
+    final caption = Container(
+      constraints: BoxConstraints(minHeight: minimum),
+      padding: padding,
+      alignment: Alignment.bottomCenter,
+      decoration: collection ? null : shade,
+      child: labels,
     );
     if (collection || !theme.blurEnabled) return caption;
     if (cachedBlur != null) {
@@ -444,7 +488,7 @@ class _GalleryCaptionBlurState extends State<_GalleryCaptionBlur> {
       Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
     );
     canvas.drawRect(padded, Paint()..color = widget.background);
-    canvas.clipRRect(OneUiAlbumCard._galleryBlurRadius.toRRect(cover));
+    canvas.clipRRect(OneUiAlbumCard._galleryRadius.toRRect(cover));
     paintImage(
       canvas: canvas,
       rect: cover,

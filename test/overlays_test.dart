@@ -782,7 +782,7 @@ void main() {
       final dotted = find.descendant(
         of: menu,
         matching: find.byWidgetPredicate(
-          (w) => w is SizedBox && w.height == 1.5 && w.child is CustomPaint,
+          (w) => w is SizedBox && w.height == 5 / 3 && w.child is CustomPaint,
         ),
       );
       expect(dotted, findsNWidgets(2));
@@ -792,7 +792,7 @@ void main() {
       );
       expect(
         dividerPadding.padding,
-        const EdgeInsets.symmetric(horizontal: 12, vertical: 7.25),
+        const EdgeInsets.symmetric(horizontal: 12, vertical: 22 / 3),
       );
       expect(find.text('Copy'), findsNothing);
       expect(find.text('Share'), findsNothing);
@@ -893,7 +893,7 @@ void main() {
     final dottedBox = find.descendant(
       of: menu,
       matching: find.byWidgetPredicate(
-        (w) => w is SizedBox && w.height == 1.5 && w.child is CustomPaint,
+        (w) => w is SizedBox && w.height == 5 / 3 && w.child is CustomPaint,
       ),
     );
     expect(dottedBox, findsOneWidget);
@@ -902,7 +902,7 @@ void main() {
     );
     expect(
       padding.padding,
-      const EdgeInsets.symmetric(horizontal: 12, vertical: 7.25),
+      const EdgeInsets.symmetric(horizontal: 12, vertical: 22 / 3),
     );
     await tester.tap(find.text('First'));
     await tester.pumpAndSettle();
@@ -1258,7 +1258,7 @@ void main() {
     );
     expect(
       tester.getSize(find.byType(OneUiLinearProgressIndicator)),
-      const Size(200, 5),
+      const Size(200, 32),
     );
     expect(tester.getSemantics(find.bySemanticsLabel('Circle')).value, '25%');
     expect(tester.getSemantics(find.bySemanticsLabel('Line')).value, '75%');

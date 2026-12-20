@@ -54,8 +54,13 @@ void main() {
         await _launch(tester, mode: mode);
         final first = tester.getRect(_card('수면'));
         expect(first.left, 10);
-        expect(first.top, closeTo(455 / 3, .1));
+        expect(first.top, closeTo(467 / 3, .1));
         expect(first.size, const Size(340, 72));
+        expect(tester.getRect(find.text('수면')).left - first.left, 80);
+        expect(
+          tester.widget<OneUiCard>(_card('수면')).padding,
+          const EdgeInsetsDirectional.fromSTEB(20, 0, 16, 0),
+        );
         for (final (i, name) in ['영화관', '운전', '운동'].indexed) {
           expect(
             tester.getTopLeft(_card(name)).dy,
@@ -70,7 +75,7 @@ void main() {
         expect(tester.getSize(_icon('모드 및 루틴 검색')), const Size.square(40));
         expect(
           tester.getCenter(_icon('모드 및 루틴 검색')).dy + 30,
-          closeTo(289 / 3, .01),
+          closeTo(295 / 3, .01),
         );
         expect(tester.getSize(_icon('더보기')), const Size.square(40));
         final view = find.byType(CustomScrollView);
@@ -111,6 +116,14 @@ void main() {
   ) async {
     await _launch(tester);
     await _tap(tester, _tab('추천'));
+    final beforeSleep = tester.getRect(_card('잠들기 전'));
+    expect(beforeSleep.height, closeTo(124, .01));
+    expect(
+      tester.getRect(_card('출근')).top - beforeSleep.bottom,
+      closeTo(18, .01),
+    );
+    expect(tester.getRect(find.text('출근')).left - beforeSleep.left, 54);
+    expect(tester.getRect(find.text('평일 오전 8시')).left - beforeSleep.left, 26);
     await _tap(tester, _card('출근'));
     expect(
       find.descendant(
@@ -122,6 +135,10 @@ void main() {
     await _tap(tester, find.text('루틴 저장'));
     await _tap(tester, _tab('루틴'));
     expect(_card('출근'), findsOneWidget);
+    expect(
+      tester.widget<OneUiCard>(_card('출근')).borderRadius,
+      BorderRadius.circular(22),
+    );
     await _tap(tester, _icon('모드 및 루틴 검색'));
     await tester.enterText(find.byType(EditableText), '무관한 검색어');
     await tester.pumpAndSettle();

@@ -40,7 +40,9 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
 void _setViewport(WidgetTester tester) {
   tester.view.devicePixelRatio = 3;
   tester.view.physicalSize = const Size(1080, 2340);
+  tester.view.viewPadding = const FakeViewPadding(top: 103);
   tester.view.padding = const FakeViewPadding(top: 103);
+  addTearDown(tester.view.resetViewPadding);
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetPadding);
@@ -96,23 +98,46 @@ void _expectMeasuredLayout(WidgetTester tester, String slug, Brightness theme) {
       expect(selectedTab.left, 14);
       expect(selectedTab.height, 40);
       expect(selectedTab.width, greaterThanOrEqualTo(56));
-      expect(selectedTab.center.dy, closeTo(row.top - 28, .01));
+      expect(selectedTab.center.dy, closeTo(row.top - 30, .01));
       expect(_tapTarget('미확인'), findsOneWidget);
-      expect(row.top - top, closeTo(283.67, 1));
+      expect(row.top - top, closeTo(863 / 3, 1));
       expect(row.left, 10);
       expect(row.width, 340);
     case 'contacts':
       final profile = find.byWidgetPredicate(
         (widget) => widget is OneUiListTile && widget.title == '내 프로필',
       );
-      expect(tester.getRect(profile).top - top, closeTo(283.67, 1));
+      expect(tester.getRect(profile).top - top, closeTo(863 / 3, 1));
       expect(tester.getSize(profile).height, 53);
     case 'notes':
       final note = find.byWidgetPredicate(
         (widget) => widget is OneUiListTile && widget.title == '회의 메모',
       );
-      expect(tester.getTopLeft(note).dy - top, closeTo(322.67, 5));
+      expect(tester.getTopLeft(note).dy - top, closeTo(988 / 3, .01));
       expect(tester.getSize(note).height, 85);
+      final tile = tester.widget<OneUiListTile>(note);
+      expect(tile.borderRadius, BorderRadius.circular(16));
+      final paper = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: note,
+              matching: find.byWidgetPredicate(
+                (w) =>
+                    w is DecoratedBox &&
+                    w.decoration is BoxDecoration &&
+                    (w.decoration as BoxDecoration).border != null,
+              ),
+            )
+            .first,
+      );
+      final border = (paper.decoration as BoxDecoration).border! as Border;
+      expect(border.top.width, .5);
+      expect(
+        border.top.color,
+        theme == Brightness.dark
+            ? const Color(0xFF69696C)
+            : const Color(0xFFC9C9CC),
+      );
       expect(
         colors.background,
         theme == Brightness.dark
@@ -122,11 +147,11 @@ void _expectMeasuredLayout(WidgetTester tester, String slug, Brightness theme) {
     case 'clock':
       final alarm = find
           .byWidgetPredicate(
-            (widget) => widget is OneUiListTile && widget.minHeight == 90,
+            (widget) => widget is OneUiListTile && widget.minHeight == 114,
           )
           .first;
-      expect(tester.getRect(alarm).top - top, closeTo(283.67, 1));
-      expect(tester.getSize(alarm).height, 98);
+      expect(tester.getRect(alarm).top - top, closeTo(863 / 3, 1));
+      expect(tester.getSize(alarm).height, 114);
     case 'my-files':
       final panels = find.byType(OneUiCard);
       expect(tester.getSize(panels.first), const Size(340, 200));
@@ -155,18 +180,25 @@ void _expectMeasuredLayout(WidgetTester tester, String slug, Brightness theme) {
           matching: find.byKey(const ValueKey('one-ui-collapsed-search-track')),
         ),
       );
-      expect(searchRect.size, const Size(245, 52));
+      expect(searchRect.size, const Size(245, 53));
       expect(searchRect.left, closeTo(172 / 3, .34));
-      expect(searchRect.top, closeTo(2153 / 3, .01));
+      expect(searchRect.top, closeTo(2150 / 3, .01));
       expect(find.text('검색'), findsOneWidget);
       final mic = find.descendant(
         of: search,
         matching: find.byWidgetPredicate(
-          (w) => w is OneUiIcon && w.icon == OneUiIcons.searchVoice,
+          (w) => w is OneUiIcon && w.icon == OneUiIcons.searchHomeVoice,
         ),
       );
       expect(tester.getSize(mic), const Size.square(24));
-      expect(tester.getTopLeft(mic).dy, closeTo(2194.5 / 3, .01));
+      expect(
+        tester.widget<OneUiIcon>(mic).color,
+        theme == Brightness.dark
+            ? const Color(0xFFFCFCFF)
+            : const Color(0xFF252528),
+      );
+      expect(tester.getTopLeft(mic).dx, closeTo(785 / 3, .01));
+      expect(tester.getTopLeft(mic).dy, closeTo(2193 / 3, .01));
     case 'gallery':
       final cover = find.byType(OneUiAlbumCard).first;
       final first = tester.getRect(cover);
@@ -183,7 +215,9 @@ void _expectMeasuredLayout(WidgetTester tester, String slug, Brightness theme) {
       final coverClip = tester.widget<ClipRRect>(
         find.descendant(of: cover, matching: find.byType(ClipRRect)).first,
       );
-      expect(coverClip.borderRadius, BorderRadius.circular(22));
+      // AlbumsViewHolderFactory.getGridRoundRadiusId selects the 12dp
+      // album_view_corner_radius_grid_blur on the One UI 9 MX grid.
+      expect(coverClip.borderRadius, BorderRadius.circular(12));
       final tip = tester.widget<OneUiContainer>(
         find.ancestor(
           of: find.text('앨범 탭을 원하는 대로'),
@@ -192,6 +226,16 @@ void _expectMeasuredLayout(WidgetTester tester, String slug, Brightness theme) {
       );
       expect(tester.getSize(_icon('앨범 추가')), const Size.square(40));
       expect(tester.getSize(_icon('갤러리 검색')), const Size.square(40));
+      final searchIcon = tester.widget<OneUiIconButton>(_icon('갤러리 검색'));
+      expect(searchIcon.icon!.name, 'tw_ic_ab_search_mtrl');
+      expect(searchIcon.icon!.viewBoxWidth, 72);
+      expect(searchIcon.iconSize, 24);
+      expect(
+        searchIcon.color,
+        theme == Brightness.dark
+            ? const Color(0xFFFAFAFA)
+            : const Color(0xFF252525),
+      );
       expect(tester.getSize(_icon('갤러리 메뉴')), const Size.square(40));
       expect(
         tip.shape,
@@ -216,6 +260,31 @@ void _expectSystemBarStyle(WidgetTester tester, Brightness theme) {
 }
 
 void main() {
+  testWidgets('The iOS return bar consumes the top inset exactly once', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    addTearDown(
+      tester.binding.platformDispatcher.clearPlatformBrightnessTestValue,
+    );
+    await _launch(
+      tester,
+      Brightness.light,
+      route: '$galaxyDemoIndexRoute/clock',
+    );
+    final exit = find.byKey(const ValueKey('galaxy-demo-exit'));
+    expect(tester.getTopLeft(exit).dy * 3, closeTo(103, .01));
+    final toolbar = tester.widget<OneUiSliverAppBar>(
+      find.byType(OneUiSliverAppBar),
+    );
+    // AppBarLayout applies 34% after subtracting the status bar, truncates
+    // physical pixels, then excludes 4dp above the toolbar.
+    expect(
+      toolbar.expandedHeight * 3,
+      closeTo((2340 - 103) * 34 ~/ 100 - 12, .01),
+    );
+    _expectMeasuredLayout(tester, 'clock', Brightness.light);
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
   testWidgets('Phone keeps local dial shortcuts, tab preference and search', (
     tester,
   ) async {
@@ -503,9 +572,9 @@ void main() {
     await pull(-65);
     expect(tester.getTopLeft(row).dy, closeTo(expanded, .5));
     await pull(-352 / 3);
-    expect(tester.getTopLeft(row).dy, closeTo(283 / 3, 1));
+    expect(tester.getTopLeft(row).dy, closeTo(295 / 3, 1));
     await pull(65);
-    expect(tester.getTopLeft(row).dy, closeTo(283 / 3, 1));
+    expect(tester.getTopLeft(row).dy, closeTo(295 / 3, 1));
     await pull(352 / 3);
     expect(tester.getTopLeft(row).dy, closeTo(expanded, .5));
   });
@@ -564,7 +633,7 @@ void main() {
             );
             expect(bar.controlsBelowHeader, isTrue);
             expect(bar.automaticallyImplyLeading, isFalse);
-            expect(bar.expandedHeight, closeTo(245.33, 1));
+            expect(bar.expandedHeight, closeTo(249.33, 1));
           }
           _expectSystemBarStyle(tester, brightness);
           _expectMeasuredLayout(tester, entry.key, brightness);
@@ -619,6 +688,15 @@ void main() {
         expect(dialNumber.data, '1');
         expect(find.text('통화 미리보기'), findsNothing);
         expect(tester.getSize(_tapTarget('통화 미리보기')), const Size.square(65));
+        final call = tester.widget<OneUiIcon>(
+          find.descendant(
+            of: _tapTarget('통화 미리보기'),
+            matching: find.byType(OneUiIcon),
+          ),
+        );
+        expect(call.icon.name, 'phone_keypad_ic_call');
+        expect(call.size, 44);
+        expect(call.color, const Color(0xFFFCFCFF));
         expect(
           tester.getSize(find.byKey(const ValueKey('galaxy-dial-1'))).height,
           75,
@@ -698,9 +776,9 @@ void main() {
         final yesterday = tester.getRect(covers.at(1));
         expect(tester.getSize(covers.first), const Size.square(165));
         expect(today.left, 10);
-        expect(today.top - top, closeTo(986 / 3, 2));
+        expect(today.top - top, closeTo(994 / 3, .01));
         expect(yesterday.left, 10);
-        expect(yesterday.top - top, closeTo(1797 / 3, 3));
+        expect(yesterday.top - top, closeTo(1797 / 3, 1.01));
         expect(
           tester.getTopLeft(covers.at(2)),
           Offset(yesterday.right + 10, yesterday.top),

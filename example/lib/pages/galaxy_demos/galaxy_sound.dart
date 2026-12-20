@@ -80,15 +80,19 @@ class _GalaxySoundDemoState extends State<GalaxySoundDemo> {
                       fontWeight: FontWeight.w400,
                     ),
                   ),
-                  // XML radio margin is 10dp. The 40dp Flutter target
-                  // already provides that inset around the 20dp glyph.
-                  ExcludeFocus(
-                    child: IgnorePointer(
-                      child: OneUiRadio<_Mode>(
-                        value: mode,
-                        groupValue: settings._mode,
-                        onChanged: (value) =>
-                            setState(() => settings._mode = mode),
+                  // sec_preference_sound_mode puts the 32 dp non-clickable
+                  // radio 10 dp below the label. The whole column handles taps.
+                  const SizedBox(height: 10),
+                  SizedBox.square(
+                    dimension: 32,
+                    child: ExcludeFocus(
+                      child: IgnorePointer(
+                        child: OneUiRadio<_Mode>(
+                          value: mode,
+                          groupValue: settings._mode,
+                          onChanged: (value) =>
+                              setState(() => settings._mode = mode),
+                        ),
                       ),
                     ),
                   ),
@@ -104,11 +108,15 @@ class _GalaxySoundDemoState extends State<GalaxySoundDemo> {
   @override
   Widget build(BuildContext context) => OneUiScaffold(
     body: OneUiCollapsingList(
+      adaptiveHeader: true,
       title: '소리 및 진동',
       showBack: true,
       startCollapsed: true,
       children: [
-        OneUiCardGroup.settings(
+        OneUiCardGroup(
+          dividerIndent: OneUiSpacing.listDividerInsetOf(context),
+          dividerEndIndent: OneUiSpacing.listDividerInsetOf(context),
+          dividerThickness: 1,
           children: [
             // S25 Settings v17, sec_sound_mode_btn_preference_* and
             // sec_sound_mode_icon_size. Labels follow sec_sound_mode_*.
@@ -128,7 +136,7 @@ class _GalaxySoundDemoState extends State<GalaxySoundDemo> {
                         child: OneUiVerticalDivider(
                           width: 1,
                           thickness: 1,
-                          height: 40,
+                          height: 41,
                         ),
                       ),
                     _modeButton(mode),
@@ -236,33 +244,35 @@ class _LevelsState extends State<_Levels> {
     final theme = OneUiTheme.of(context);
     final vibration = widget.vibration;
     // S25 rows span 285 px for volume and 307 px for vibration (3 px/dp).
-    // Reserve the label area as a minimum so larger type can wrap.
+    // Native title rows are 52 and 57 1/3 dp. Keep a 40 dp touch region
+    // centered on the 30 / 28 dp seek bars. For volume this overlaps
+    // the last 5 dp of the title row and leaves 7 dp at the bottom.
     return OneUiCardGroup.settings(
       children: [
         for (final label in labels)
           Padding(
             padding: EdgeInsetsDirectional.only(
               start: 18,
-              end: 10,
-              bottom: vibration ? 4 : 6,
+              end: vibration ? 0 : 10,
+              bottom: vibration ? 4 : 7,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
                   constraints: BoxConstraints(
-                    minHeight: vibration ? 172 / 3 : 48,
+                    minHeight: vibration ? 172 / 3 : 47,
                   ),
                   alignment: AlignmentDirectional.centerStart,
                   child: Transform.translate(
-                    offset: Offset(0, vibration ? 0 : 5 / 3),
+                    offset: Offset(0, vibration ? 0 : 13 / 6),
                     child: Text(label, style: theme.textTheme.subheading),
                   ),
                 ),
                 Row(
                   children: [
                     Transform.translate(
-                      offset: Offset(0, vibration ? 0 : -7 / 3),
+                      offset: Offset(0, vibration ? 0 : 9),
                       child: OneUiIcon(
                         _icons[label]!,
                         size: 28,
@@ -276,7 +286,7 @@ class _LevelsState extends State<_Levels> {
                         thumbSize: vibration ? 20 : 22,
                         trackPadding: EdgeInsetsDirectional.only(
                           start: 12,
-                          end: vibration ? 9 : 12,
+                          end: vibration ? 22 : 12,
                         ),
                         inactiveColor:
                             theme.isDark && !MediaQuery.highContrastOf(context)
@@ -305,6 +315,7 @@ class _LevelsState extends State<_Levels> {
     final levels = widget.vibration ? settings._vibration : settings._volume;
     return OneUiScaffold(
       body: OneUiCollapsingList(
+        adaptiveHeader: true,
         title: widget.vibration ? '진동 세기' : '음량',
         showBack: true,
         startCollapsed: true,

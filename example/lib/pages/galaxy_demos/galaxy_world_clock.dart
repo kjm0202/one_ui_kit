@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:one_ui_kit/one_ui_kit.dart';
 
+import 'galaxy_clock_toolbar.dart';
 import 'galaxy_screen.dart';
 
 enum _DaylightRule { none, uk, us }
@@ -250,7 +251,9 @@ class _GalaxyWorldClockState extends State<GalaxyWorldClock> {
       valueListenable: _cities,
       builder: (context, cities, _) => OneUiCollapsingList(
         title: '세계시각',
+        adaptiveHeader: true,
         compactActions: true,
+        compactActionEndInset: 6,
         expandedSubtitle: '한국 표준시',
         bottomPadding: 88,
         expandedTitle: ValueListenableBuilder(
@@ -265,27 +268,15 @@ class _GalaxyWorldClockState extends State<GalaxyWorldClock> {
             ),
           ),
         ),
-        actions: [
-          OneUiIconButton(
-            iconWidget: const GalaxyToolbarIcon.addCity(),
-            tooltip: '도시 추가',
-            size: 40,
-            onPressed: _add,
-          ),
-          OneUiIconButton(
-            icon: OneUiIcons.timeZoneConverter,
-            tooltip: '시간대 변환기',
-            size: 40,
-            onPressed: _convert,
-          ),
-          OneUiIconButton(
-            key: _moreKey,
-            iconWidget: const GalaxyToolbarIcon.more(),
-            tooltip: '세계시각 메뉴',
-            size: 40,
-            onPressed: cities.isEmpty ? null : _manage,
-          ),
-        ],
+        actions: clockToolbarActions(
+          context,
+          addLabel: '도시 추가',
+          onAdd: _add,
+          onConvert: cities.isEmpty ? null : _convert,
+          moreLabel: '세계시각 메뉴',
+          moreKey: _moreKey,
+          onMore: cities.isEmpty ? null : _manage,
+        ),
         children: [
           for (final city in cities)
             Padding(
@@ -331,45 +322,38 @@ class _CityPickerState extends State<_CityPicker> {
     );
     return GalaxyScreen(
       title: '도시 추가',
-      body: Column(
+      bottom: Padding(
+        padding: const EdgeInsets.all(10),
+        child: OneUiSearchBar(
+          actionStyle: OneUiSearchActionStyle.bottom,
+          hintText: '도시 또는 국가 검색',
+          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+          autofocus: true,
+          showVoiceIcon: false,
+          onChanged: (query) => setState(() => _query = query.trim()),
+        ),
+      ),
+      body: GalaxyList(
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: OneUiSearchBar(
-              hintText: '도시 또는 국가 검색',
-              textStyle: const TextStyle(
+          for (final city in options)
+            OneUiListTile(
+              title: city.name,
+              titleStyle: const TextStyle(
                 fontSize: 17,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w400,
               ),
-              showVoiceIcon: false,
-              onChanged: (query) => setState(() => _query = query.trim()),
+              subtitle: city.country,
+              trailing: widget.alreadyAdded.contains(city)
+                  ? const OneUiIcon(OneUiIcons.check)
+                  : null,
+              enabled: !widget.alreadyAdded.contains(city),
+              onTap: () => Navigator.pop(context, city),
             ),
-          ),
-          Expanded(
-            child: GalaxyList(
-              children: [
-                for (final city in options)
-                  OneUiListTile(
-                    title: city.name,
-                    titleStyle: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w400,
-                    ),
-                    subtitle: city.country,
-                    trailing: widget.alreadyAdded.contains(city)
-                        ? const OneUiIcon(OneUiIcons.check)
-                        : null,
-                    enabled: !widget.alreadyAdded.contains(city),
-                    onTap: () => Navigator.pop(context, city),
-                  ),
-                if (options.isEmpty)
-                  const GalaxyEmpty(
-                    text: '검색 결과가 없어요.',
-                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w400),
-                  ),
-              ],
+          if (options.isEmpty)
+            const GalaxyEmpty(
+              text: '검색 결과가 없어요.',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w400),
             ),
-          ),
         ],
       ),
     );
@@ -418,7 +402,7 @@ class _ConverterState extends State<_Converter> {
       body: ValueListenableBuilder(
         valueListenable: widget.cities,
         builder: (context, cities, _) => GalaxyList(
-          padding: const EdgeInsets.fromLTRB(12, 2, 12, 16),
+          padding: const EdgeInsets.only(top: 10, bottom: 16),
           children: [
             for (final city in [
               origin,
@@ -431,17 +415,32 @@ class _ConverterState extends State<_Converter> {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final wall = city.wallTime(utc);
-                    final fraction = (wall.hour + wall.minute / 60) / 24;
-                    // Leave room to track the slider even at large font sizes.
+                    // WorldclockMainListAdapter uses the zone's raw offset,
+                    // independent of the slider time or daylight saving.
+                    final available = constraints.maxWidth;
                     final width = math.min(
-                      constraints.maxWidth * .9,
+                      available,
                       math.max(
-                        OneUiClockReadout.preferredWidth(context) + 36,
-                        math.min(constraints.maxWidth * .54, 280.0),
+                        200.0,
+                        OneUiClockReadout.preferredWidth(context) + 44,
                       ),
                     );
+                    final room = available - width;
+                    final localStart = room / 2 + _seoul.minutes / 60 * 10;
+                    final anchor =
+                        room - localStart <
+                            20 / MediaQuery.devicePixelRatioOf(context)
+                        ? room - 20
+                        : localStart;
+                    // Keep distant zones accessible without a horizontal pan.
+                    final start =
+                        (anchor + (city.minutes - _seoul.minutes) / 60 * 10)
+                            .clamp(0.0, room);
                     return Align(
-                      alignment: Alignment(fraction * 2 - 1, 0),
+                      alignment: AlignmentDirectional(
+                        room == 0 ? 0 : start / room * 2 - 1,
+                        0,
+                      ),
                       child: SizedBox(
                         width: width,
                         child: OneUiWorldClockCard.converter(

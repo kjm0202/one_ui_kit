@@ -76,27 +76,54 @@ class OneUiClockActions extends StatelessWidget {
         : initial && !contrast
         ? const Color(0xFF4F4FFF)
         : const Color(0xFF494AAB);
-    final neutralFill = theme.isDark
-        ? const Color(0xBE35353E)
-        : initial
-        ? const Color(0xFFF7F7F9)
-        : const Color(0xADFFFFFF);
-    final stopFill = theme.isDark
-        ? const Color(0x48EF635E)
-        : const Color(0x30DA3437);
-    final startFill = theme.isDark
-        ? const Color(0x665F60CB)
-        : secondary == null
-        ? const Color(0xFFCBCBF6)
+    // Clock's StopwatchButtonsKt applies the same color twice in day
+    // mode (outer background + SeslButton). Timer uses a layer-list.
+    final neutral = theme.isDark
+        ? const Color(0x994F4F4F)
+        : const Color(0x99FFFFFF);
+    final start = theme.isDark
+        ? const Color(0xFF3A3A6A)
         : const Color(0xFFC8C8F6);
+    final stop = theme.isDark
+        ? const Color(0xFF642E2D)
+        : const Color(0xFFF7D8D7);
+    Color background(Color base, bool enabled) {
+      if (_timer) {
+        final fill = theme.isDark
+            ? base
+            : Color.alphaBlend(
+                base == neutral ? neutral : const Color(0x0DFFFFFF),
+                base,
+              );
+        // TimerBtnView.setStartBtnEnable sets alpha on Start.
+        return initial && base == start && !enabled
+            ? fill.withValues(alpha: .4)
+            : fill;
+      }
+      final button = enabled ? base : base.withValues(alpha: .4);
+      return theme.isDark ? button : Color.alphaBlend(button, base);
+    }
+
+    final screen = MediaQuery.sizeOf(context);
+    final phone = screen.shortestSide > 0 && screen.shortestSide < 600;
+    final scale = phone ? math.min(1.0, screen.shortestSide / 360) : 1.0;
+    final landscape = phone && screen.width > screen.height;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final base = landscape ? 88.0 : 98.0;
+    // TimerBtnView scales the resolved pixel resource and casts to int.
+    // Compose rounds the already scaled dp size when measuring the button.
+    final preferred = !phone
+        ? base
+        : _timer
+        ? ((base * dpr).round() * scale).floor() / dpr
+        : (base * scale * dpr).round() / dpr;
     Widget action(
       double diameter,
       String label,
       Color color,
       Color fill,
-      VoidCallback? onTap, {
-      bool elevated = false,
-    }) => OneUiTappable(
+      VoidCallback? onTap,
+    ) => OneUiTappable(
       semanticsLabel: label,
       onTap: onTap,
       shape: const CircleBorder(),
@@ -111,9 +138,9 @@ class OneUiClockActions extends StatelessWidget {
         height: diameter,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: fill,
+          color: background(fill, onTap != null),
           boxShadow: [
-            if (elevated)
+            if (!_timer && onTap != null)
               const BoxShadow(
                 blurRadius: 9,
                 offset: Offset(0, 4),
@@ -163,7 +190,6 @@ class OneUiClockActions extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         // Give up the side insets before making either circle smaller.
-        const preferred = 98.0;
         final width = constraints.maxWidth;
         final count = secondary == null ? 1 : 2;
         final gap = count == 1 ? 0.0 : math.min(12.0, width / 10);
@@ -171,8 +197,23 @@ class OneUiClockActions extends StatelessWidget {
           math.min(preferred, constraints.maxHeight),
           (width - gap) / count,
         );
-        final spare = width - diameter * count - gap;
-        final inset = (spare / 2).clamp(0.0, initial ? 29.0 : 36.0);
+        final spare = math.max(0.0, width - diameter * count - gap);
+        // TimerBtnView centers a Space of 25% of the available phone
+        // window (half the window in landscape) between the two buttons.
+        final timerGap = (screen.width * (landscape ? .125 : .25))
+            .floorToDouble();
+        // StopwatchButtonsKt receives the portrait flag from the phone
+        // ConstraintLayout. Its two-button spacer is independent of phase.
+        final watchInset =
+            ((screen.width - 72) * (landscape ? .05 : .10) * dpr).round() / dpr;
+        final preferredInset = !phone || !width.isFinite
+            ? (initial ? 29.0 : 36.0)
+            : !_timer
+            ? watchInset
+            : count == 2
+            ? (width - diameter * count - timerGap) / 2
+            : 0.0;
+        final inset = preferredInset.clamp(0.0, spare / 2);
         return Padding(
           padding: EdgeInsets.symmetric(horizontal: inset),
           child: Row(
@@ -184,20 +225,15 @@ class OneUiClockActions extends StatelessWidget {
                 : MainAxisAlignment.spaceBetween,
             children: [
               if (secondary case final label?) ...[
-                action(diameter, label, ink, neutralFill, onSecondary),
+                action(diameter, label, ink, neutral, onSecondary),
                 SizedBox(width: gap),
               ],
               action(
                 diameter,
                 primary,
                 accent,
-                running
-                    ? stopFill
-                    : initial
-                    ? startFill
-                    : neutralFill,
+                running ? stop : start,
                 onPrimary,
-                elevated: initial && secondary != null,
               ),
             ],
           ),

@@ -7,6 +7,8 @@ import 'controls.dart';
 import 'registry.dart';
 import 'sample_panel.dart';
 
+part 'browser_icons.dart';
+
 enum _Mode { basic, dock, browser }
 
 class BottomBarExample extends StatefulWidget {
@@ -34,18 +36,30 @@ class _BottomBarExampleState extends State<BottomBarExample> {
     final l = GalleryL10n.of(context);
     final dark = OneUiTheme.of(context).isDark;
     final browser = mode == _Mode.browser;
+    final contrast = MediaQuery.highContrastOf(context);
+    final size = MediaQuery.sizeOf(context);
+    final wide = size.width > size.height || size.shortestSide >= 600;
+    // toolbar_layout contributes 12dp. ToolbarLayout.getLocationBarMargin
+    // adds 2dp on a normal portrait page, 12dp in landscape/tablet mode.
+    final horizontal = wide ? 24.0 : 14.0;
     final background = dark ? const Color(0xFF17171A) : const Color(0xFFF6F6F6);
     final ink = dark ? const Color(0xCCFFFFFF) : const Color(0xFF636368);
+    final securityInk = contrast
+        ? OneUiTheme.of(context).colorScheme.onSurface
+        : Color(dark ? 0x9effffff : 0xffa6a6a9);
     final entries = [
       if (browser) ...[
-        (OneUiIcons.back, l.t('Back', '뒤로')),
-        (OneUiIcons.forward, l.t('Forward', '앞으로')),
+        (_browserBack, l.t('Back', '뒤로')),
+        (_browserForward, l.t('Forward', '앞으로')),
       ],
-      (OneUiIcons.home, l.t('Home', '홈')),
-      if (browser) (OneUiIcons.globe, l.t('Browsing assist', '브라우징 어시스트')),
-      (OneUiIcons.bookmark, l.t('Bookmarks', '북마크')),
-      if (browser) (OneUiIcons.copy, l.t('Tabs', '탭')),
-      (OneUiIcons.menu, l.t('Tools', '도구')),
+      (browser ? _browserHome : OneUiIcons.home, l.t('Home', '홈')),
+      if (browser) (_browserAssist, l.t('Browsing assist', '브라우징 어시스트')),
+      (
+        browser ? _browserBookmarks : OneUiIcons.bookmark,
+        l.t('Bookmarks', '북마크'),
+      ),
+      if (browser) (_browserTabs, l.t('Tabs', '탭')),
+      (browser ? _browserMenu : OneUiIcons.menu, l.t('Tools', '도구')),
     ];
     final actions = [
       for (final (icon, label) in entries)
@@ -84,8 +98,11 @@ class _BottomBarExampleState extends State<BottomBarExample> {
               // Samsung Internet address bar and toolbar.
               Container(
                 height: 38,
-                margin: const EdgeInsets.all(5),
-                padding: const EdgeInsetsDirectional.only(start: 8),
+                margin: EdgeInsets.symmetric(
+                  horizontal: horizontal,
+                  vertical: 5,
+                ),
+                padding: const EdgeInsetsDirectional.only(start: 4),
                 decoration: BoxDecoration(
                   borderRadius: OneUiRadius.xsBorder,
                   color: dark
@@ -94,8 +111,8 @@ class _BottomBarExampleState extends State<BottomBarExample> {
                 ),
                 child: Row(
                   children: [
-                    OneUiIcon(OneUiIcons.lock, color: ink),
-                    const SizedBox(width: 4),
+                    OneUiIcon(_addressLock, size: 24, color: securityInk),
+                    const SizedBox(width: 2),
                     const Expanded(
                       child: Text(
                         'samsung.com',
@@ -107,10 +124,23 @@ class _BottomBarExampleState extends State<BottomBarExample> {
                       semanticsLabel: refresh,
                       onTap: () =>
                           showOneUiToast(context: context, message: refresh),
-                      child: SizedBox.square(
-                        dimension: 38,
-                        child: Center(
-                          child: OneUiIcon(OneUiIcons.refresh, color: ink),
+                      // LocationBarTouchDelegate extends the 24dp view
+                      // 4dp towards the URL and 12dp towards the outer edge.
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: 4,
+                          end: 12,
+                        ),
+                        child: SizedBox(
+                          height: 38,
+                          width: 24,
+                          child: Center(
+                            child: OneUiIcon(
+                              _addressReload,
+                              size: 24,
+                              color: contrast ? securityInk : ink,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -148,12 +178,31 @@ ${apps.map((app) => '''    OneUiAppIcon.image(
           : '''OneUiBottomBar${browser ? '.browser' : ''}(
   actions: [
 ${entries.map((entry) => '''    OneUiToolbarAction(
-      icon: OneUiIcons.${entry.$1.name},
+      icon: ${_iconSource(entry.$1)},
       label: ${literal(entry.$2)},
       onPressed: () {},
     ),''').join('\n')}
   ],
 )''',
     );
+  }
+
+  // Keep copied snippets self-contained when the app glyph differs from
+  // the public icon with the same function.
+  String _iconSource(OneUiIconData icon) {
+    if (mode != _Mode.browser) return 'OneUiIcons.${icon.name}';
+    final lines = [
+      'const OneUiIconData(',
+      '  name: ${literal(icon.name)},',
+      if (icon.matchTextDirection) '  matchTextDirection: true,',
+      if (icon.fillEvenOdd) '  fillEvenOdd: true,',
+      if (icon.strokePathIndices.isNotEmpty)
+        '  strokePathIndices: ${icon.strokePathIndices},',
+      '  paths: [',
+      for (final path in icon.paths) '    ${literal(path)},',
+      '  ],',
+      ')',
+    ];
+    return lines.join('\n      ');
   }
 }

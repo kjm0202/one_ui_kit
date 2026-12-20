@@ -22,7 +22,7 @@ enum OneUiSliderStyle {
   /// Thick fill with space for a brightness glyph inside the track.
   brightness,
 
-  /// The Samsung Android framework SeekBar with a thin track and outlined knob.
+  /// The default SESL SeekBar (mode 0) with a thin expanding track.
   seekBar,
 
   /// A neutral rail with an outlined thumb and evenly spaced steps, as in
@@ -163,7 +163,8 @@ class _OneUiSliderState extends State<OneUiSlider>
     ..addListener(_refreshVisualValue);
   late final _seekScale = Tween<double>(
     begin: _seekIdleScale,
-    end: 13 / 12,
+    // SeslAbsSeekBar.E installs t2, which animates the radius to zero.
+    end: 0,
   ).animate(_seekPress);
   Timer? _seekTapRelease;
   double _haloReleasePhase = 0;
@@ -342,12 +343,36 @@ class _OneUiSliderState extends State<OneUiSlider>
         ? const Color(0xFF5A5A5D)
         : const Color(0xFFDEDEE1);
     final brightness = widget.style == OneUiSliderStyle.brightness;
-    final expandsTrack = !brightness && !_stepped;
+    final expandsTrack = !_stepped;
+    final expandMode = brightness || widget.style == OneUiSliderStyle.regular;
+    Widget animateThumb(Widget thumb) {
+      if (_stepped) return thumb;
+      if (_isSeekBar) return ScaleTransition(scale: _seekScale, child: thumb);
+      if (expandMode) {
+        return AnimatedScale(
+          scale: _pressed && !_reduceMotion ? 0 : 1,
+          duration: _reduceMotion
+              ? Duration.zero
+              : _pressed
+              ? _seekPressDuration
+              : _seekReleaseDuration,
+          curve: _pressed ? _seekPressCurve : OneUiMotion.sineInOut90,
+          child: thumb,
+        );
+      }
+      return AnimatedScale(
+        scale: (_pressed || _focused) && duration != Duration.zero ? 1.12 : 1,
+        duration: duration,
+        child: thumb,
+      );
+    }
+
+    final density = MediaQuery.devicePixelRatioOf(context);
     final nominalThumbSize =
         widget.thumbSize ??
         switch (widget.style) {
           OneUiSliderStyle.brightness || OneUiSliderStyle.stepped => 20.0,
-          OneUiSliderStyle.seekBar => 13.0,
+          OneUiSliderStyle.seekBar => (6.5 * density).round() * 2 / density,
           _ => 20.0,
         };
     final inactive =
@@ -663,23 +688,7 @@ class _OneUiSliderState extends State<OneUiSlider>
                                     if (widget.showThumb && thumbSize > 0)
                                       Positioned(
                                         left: thumbX - thumbSize / 2,
-                                        child: _stepped
-                                            ? thumb
-                                            : _isSeekBar
-                                            ? ScaleTransition(
-                                                scale: _seekScale,
-                                                child: thumb,
-                                              )
-                                            : AnimatedScale(
-                                                scale:
-                                                    (_pressed || _focused) &&
-                                                        duration !=
-                                                            Duration.zero
-                                                    ? 1.12
-                                                    : 1,
-                                                duration: duration,
-                                                child: thumb,
-                                              ),
+                                        child: animateThumb(thumb),
                                       ),
                                   ],
                                 ),

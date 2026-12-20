@@ -86,7 +86,7 @@ void main() {
         ),
       );
       final bounds = tester.getRect(find.byType(OneUiRangeSlider));
-      final delta = Offset((bounds.width - 20) * (rtl ? -.25 : .25), 0);
+      final delta = Offset((bounds.width - 42) * (rtl ? -.25 : .25), 0);
       await tester.tapAt(bounds.center - delta);
       await tester.tapAt(bounds.center + delta);
       expect(reports, const [
@@ -142,7 +142,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 190));
       expect(value, .61);
-      expect(scale(), greaterThan(1));
+      expect(scale(), 0);
       await drag.moveBy(const Offset(-56, 0));
       await tester.pump();
       expect(value, .41);
@@ -185,11 +185,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(changes, isEmpty);
-      expect(scale(), closeTo((1.0 + 13 / 12) / 2, 1e-6));
+      expect(scale(), closeTo(.5, 1e-6));
       await gesture.moveBy(const Offset(30, 0));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(scale(), 13 / 12);
+      expect(scale(), 0);
       expect(changes.single, greaterThan(.5));
       await gesture.cancel();
       await tester.pumpAndSettle();
@@ -238,6 +238,7 @@ void main() {
     testWidgets('a held $style handle stays pressed through a drag reversal', (
       tester,
     ) async {
+      final trim = style == OneUiRangeSliderStyle.trim;
       final events = <String>[];
       var values = const OneUiRangeValues(.25, .75);
       await tester.pumpWidget(
@@ -268,17 +269,17 @@ void main() {
       final drag = await tester.startGesture(down);
       await tester.pump(const Duration(milliseconds: 110));
       await tester.pump(const Duration(milliseconds: 75));
-      expect(scale(), closeTo(1.06, 1e-6));
+      expect(scale(), closeTo(trim ? 1.06 : 1, 1e-6));
       expect(events, isEmpty);
       await drag.moveBy(const Offset(30, 0));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 75));
-      expect(scale(), 1.12);
+      expect(scale(), trim ? 1.12 : 1);
       expect(values.start, greaterThan(.25));
       await drag.moveBy(const Offset(-60, 0));
       await tester.pump();
       expect(values.start, lessThan(.25));
-      expect(scale(), 1.12);
+      expect(scale(), trim ? 1.12 : 1);
       await drag.cancel();
       await tester.pumpAndSettle();
       expect(scale(), 1);
@@ -288,7 +289,7 @@ void main() {
       final scroll = await tester.startGesture(tester.getCenter(lower));
       await tester.pump(const Duration(milliseconds: 110));
       await tester.pump(const Duration(milliseconds: 150));
-      expect(scale(), 1.12);
+      expect(scale(), trim ? 1.12 : 1);
       await scroll.moveBy(const Offset(4, -50));
       await scroll.moveBy(const Offset(0, -30));
       await scroll.up();
@@ -388,7 +389,7 @@ void main() {
     },
   );
 
-  testWidgets('framework seek bar follows S25 rail, endpoint, and thumb size', (
+  testWidgets('SESL seek bar follows S25 rail, endpoint, and thumb size', (
     tester,
   ) async {
     for (final direction in TextDirection.values) {
@@ -425,7 +426,7 @@ void main() {
       final rtl = direction == TextDirection.rtl;
       expect(bounds.size, const Size(312, 48));
       expect(tester.getSize(rail), const Size(280, 48));
-      expect(tester.getSize(thumb), const Size.square(13));
+      expect(tester.getSize(thumb), const Size.square(40 / 3));
       expect(
         tester.getCenter(thumb).dx,
         closeTo(bounds.left + 16 + 280 * (rtl ? 2 / 3 : 1 / 3), 1e-6),
@@ -450,7 +451,7 @@ void main() {
 
   for (final reduced in [false, true]) {
     testWidgets(
-      'framework seek bar press, release, and quick tap (reduced=$reduced)',
+      'SESL seek bar press, release, and quick tap (reduced=$reduced)',
       (tester) async {
         final changed = <double>[];
         await tester.pumpWidget(
@@ -481,7 +482,7 @@ void main() {
         );
         double scale() => tester.widget<ScaleTransition>(thumb).scale.value;
         const restingScale = 1.0;
-        const pressedScale = 13 / 12;
+        const pressedScale = 0.0;
         const halfwayScale = (restingScale + pressedScale) / 2;
 
         final gesture = await tester.startGesture(tester.getCenter(thumb));
@@ -861,19 +862,19 @@ void main() {
       );
       final bounds = tester.getRect(find.byType(OneUiRangeSlider));
       final direction = rtl ? -1.0 : 1.0;
-      final handle = bounds.center - Offset(340 * .25 * direction, 0);
+      final handle = bounds.center - Offset(318 * .25 * direction, 0);
       final gesture = await tester.startGesture(
         handle + Offset(6 * direction, 0),
       );
       await gesture.moveBy(Offset(20 * direction, 0));
       await tester.pump();
       final beforeResize = values.start;
-      expect(beforeResize, closeTo(.25 + 20 / 340, 1e-6));
+      expect(beforeResize, closeTo(.25 + 20 / 318, 1e-6));
       tester.view.physicalSize = const Size(1800, 1080);
       await tester.pump();
       await gesture.moveBy(Offset(12 * direction, 0));
       await tester.pump();
-      expect(values.start, closeTo(beforeResize + 12 / 580, 1e-6));
+      expect(values.start, closeTo(beforeResize + 12 / 558, 1e-6));
       expect(values.end, .75);
       await gesture.up();
     });
@@ -931,14 +932,14 @@ void main() {
         );
         final bounds = tester.getRect(find.byType(OneUiRangeSlider));
         final direction = rtl ? -1.0 : 1.0;
-        final lowerX = bounds.center.dx - direction * 580 * .03;
+        final lowerX = bounds.center.dx - direction * 558 * .03;
         final down = Offset(lowerX + 14 * direction, bounds.center.dy);
         final gesture = await tester.startGesture(down);
         await gesture.moveBy(Offset(20 * direction, 0));
         await tester.pump();
         await gesture.up();
         expect(changes, hasLength(1));
-        expect(values.start, closeTo(initialValues.start + 20 / 580, 1e-6));
+        expect(values.start, closeTo(initialValues.start + 20 / 558, 1e-6));
         expect(values.end, initialValues.end);
       },
     );
@@ -1039,10 +1040,9 @@ void main() {
 
   for (final reduced in [false, true]) {
     testWidgets(
-      'regular, notched, and range scales through the press (reduce=$reduced)',
+      'notched and range keep their independent scale through the press (reduce=$reduced)',
       (tester) async {
         final sliders = <Widget>[
-          const OneUiSlider(value: .4, onChanged: _ignoreValue),
           const OneUiSlider(
             style: OneUiSliderStyle.notched,
             value: .5,
@@ -1054,6 +1054,7 @@ void main() {
           ),
         ];
         for (final slider in sliders) {
+          final fixed = reduced || slider is OneUiRangeSlider;
           await tester.pumpWidget(
             _list(
               MediaQuery(
@@ -1074,13 +1075,13 @@ void main() {
           await gesture.moveBy(const Offset(30, 0));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 75));
-          expect(scale(), closeTo(reduced ? 1 : 1.06, 1e-6));
+          expect(scale(), closeTo(fixed ? 1 : 1.06, 1e-6));
           await tester.pump(const Duration(milliseconds: 75));
-          expect(scale(), closeTo(reduced ? 1 : 1.12, 1e-6));
+          expect(scale(), closeTo(fixed ? 1 : 1.12, 1e-6));
           await gesture.up();
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 75));
-          expect(scale(), closeTo(reduced ? 1 : 1.06, 1e-6));
+          expect(scale(), closeTo(fixed ? 1 : 1.06, 1e-6));
           await tester.pump(const Duration(milliseconds: 75));
           expect(scale(), 1);
         }
@@ -1108,7 +1109,7 @@ void main() {
     );
     final track = tester.getRect(find.byType(OneUiRangeSlider));
     final lower = Offset(
-      track.left + 10 + (track.width - 20) * .25,
+      track.left + 21 + (track.width - 42) * .25,
       track.center.dy,
     );
     final gesture = await tester.startGesture(lower);

@@ -86,9 +86,10 @@ class OneUiDialog extends StatelessWidget {
     final datePicker = style == OneUiDialogStyle.datePicker;
     final standard =
         style == OneUiDialogStyle.modern || style == OneUiDialogStyle.legacy;
-    final spacing = standard
-        ? _AlertSpacing.forWindow(MediaQuery.sizeOf(context))
-        : const _AlertSpacing();
+    final list = standard && extraContent is _AlertChoices;
+    final spacing = standard || datePicker
+        ? AlertSpacing.forWindow(MediaQuery.sizeOf(context))
+        : const AlertSpacing();
     final modern = style != OneUiDialogStyle.legacy;
     final blur =
         modern &&
@@ -102,7 +103,13 @@ class OneUiDialog extends StatelessWidget {
       if (icon != null) Align(alignment: Alignment.center, child: icon),
       if (titleContent != null)
         Padding(
-          padding: EdgeInsets.only(bottom: standard ? spacing.titleBottom : 0),
+          padding: EdgeInsets.only(
+            bottom:
+                standard &&
+                    (list || extraContent == null || descriptionContent != null)
+                ? spacing.titleBottom
+                : 0,
+          ),
           child: Semantics(
             header: true,
             child: DefaultTextStyle(
@@ -132,20 +139,45 @@ class OneUiDialog extends StatelessWidget {
     ];
     final content = <Widget>[
       for (final item in heading)
-        if (filter)
+        if (filter || list)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: EdgeInsets.symmetric(horizontal: filter ? 24 : 4),
             child: item,
           )
         else
           item,
-      ?extraContent,
+      if (datePicker && extraContent != null)
+        Center(
+          child: ConstrainedBox(
+            // sesl_date_picker_dialog uses sesl_picker_dialog_width. The
+            // two 15dp calendar margins are already in the surface padding.
+            constraints: BoxConstraints(
+              maxWidth: switch (MediaQuery.sizeOf(context).shortestSide) {
+                >= 673 => 310,
+                >= 480 => 270,
+                _ => double.infinity,
+              },
+            ),
+            child: extraContent!,
+          ),
+        )
+      else if (standard && !list && extraContent != null)
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            heightFactor: 1,
+            child: SizedBox(width: double.infinity, child: extraContent),
+          ),
+        )
+      else
+        ?extraContent,
     ];
     final actionInset = switch (style) {
       OneUiDialogStyle.appFilter => 24.0,
       OneUiDialogStyle.datePicker => 9.0,
       OneUiDialogStyle.textInput => 5.0,
-      _ => 0.0,
+      _ => list ? 4.0 : 0.0,
     };
     final contentGap = switch (style) {
       OneUiDialogStyle.appFilter => 12.0,
@@ -201,9 +233,11 @@ class OneUiDialog extends StatelessWidget {
                   top: 24,
                   bottom: 20,
                 ),
-                OneUiDialogStyle.datePicker => const EdgeInsets.symmetric(
-                  horizontal: 15,
-                  vertical: 20,
+                OneUiDialogStyle.datePicker => EdgeInsets.fromLTRB(
+                  15,
+                  20,
+                  15,
+                  spacing.actionsBottom,
                 ),
                 OneUiDialogStyle.textInput => const EdgeInsets.fromLTRB(
                   19,
@@ -211,11 +245,19 @@ class OneUiDialog extends StatelessWidget {
                   19,
                   20,
                 ),
+                _ when list => EdgeInsets.fromLTRB(
+                  20,
+                  spacing.top,
+                  20,
+                  actions.isEmpty ? 0 : spacing.actionsBottom,
+                ),
                 _ => EdgeInsets.fromLTRB(
                   24,
-                  spacing.top,
+                  // AlertController removes middlePanel top padding when
+                  // the custom panel supplies the entire body.
+                  heading.isEmpty && extraContent != null ? 0 : spacing.top,
                   24,
-                  actions.isEmpty ? 24 : spacing.actionsBottom,
+                  actions.isEmpty ? 0 : spacing.actionsBottom,
                 ),
               },
               child: LayoutBuilder(
@@ -250,7 +292,6 @@ class OneUiDialog extends StatelessWidget {
                           child: DialogActions(
                             actions: actions,
                             axis: actionsAxis,
-                            dividerAlpha: standard ? .23 : 1,
                           ),
                         ),
                       ),
@@ -263,55 +304,6 @@ class OneUiDialog extends StatelessWidget {
       ),
     );
   }
-}
-
-// Settings sesl_alert_dialog and sesl_alert_dialog_button_bar. Resolve
-// qualifiers against the whole window before SafeArea and keyboard insets.
-class _AlertSpacing {
-  const _AlertSpacing({
-    this.inset = 10,
-    this.top = 24,
-    this.titleBottom = 12,
-    this.messageBottom = 16,
-    this.actionsBottom = 20,
-  });
-
-  factory _AlertSpacing.forWindow(Size size) {
-    final width = size.width.round();
-    final height = size.height.round();
-    if (size.width > size.height) {
-      // sw412dp-land outranks w1920dp-land.
-      if (height >= 412) {
-        return const _AlertSpacing(titleBottom: 4, messageBottom: 26);
-      }
-      if (width >= 1920) {
-        return const _AlertSpacing(titleBottom: 18, messageBottom: 24);
-      }
-      return const _AlertSpacing(
-        top: 12,
-        titleBottom: 6,
-        messageBottom: 8,
-        actionsBottom: 8,
-      );
-    }
-    // Adjacent w+1 and h+1 overrides restore the regular portrait values.
-    // w352dp-h307dp-port cannot occur with a portrait Flutter window.
-    if ((width == 361 && height == 399) || (width == 399 && height == 441)) {
-      return _AlertSpacing(
-        inset: width == 361 ? 16 : 10,
-        top: 12,
-        titleBottom: 6,
-        actionsBottom: 8,
-      );
-    }
-    return const _AlertSpacing();
-  }
-
-  final double inset;
-  final double top;
-  final double titleBottom;
-  final double messageBottom;
-  final double actionsBottom;
 }
 
 // SESL supplies both widths; use the existing adaptive compact breakpoint.
@@ -395,7 +387,16 @@ Future<T?> showOneUiDialog<T>({
   AlignmentGeometry alignment = Alignment.bottomCenter,
   bool useRootNavigator = true,
 }) {
-  final scrim = OneUiTheme.of(context).colorScheme.scrim;
+  final theme = OneUiTheme.of(context);
+  final scrim = theme.colorScheme.scrim;
+  // Base.V7.ThemeOverlay.AppCompat.[Light.]Dialog sets backgroundDimAmount
+  // to .18 in light mode and .65 in dark mode, including picker dialogs.
+  final defaultScrim = theme.isDark
+      ? OneUiColors.darkScrim
+      : OneUiColors.lightScrim;
+  final dialogScrim = theme.isDark
+      ? const Color(0xA6000000)
+      : const Color(0x2E000000);
   final direction = Directionality.of(context);
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
@@ -406,8 +407,7 @@ Future<T?> showOneUiDialog<T>({
       barrierDismissible: barrierDismissible,
       barrierLabel: barrierLabel,
       barrierColor:
-          barrierColor ??
-          (scrim == OneUiColors.lightScrim ? const Color(0x2E000000) : scrim),
+          barrierColor ?? (scrim == defaultScrim ? dialogScrim : scrim),
       transitionDuration: const Duration(milliseconds: 300),
       pageBuilder: (context, _, _) => themes.wrap(
         Directionality(
@@ -602,6 +602,7 @@ class OneUiSelectionDialog<T> extends StatelessWidget {
     if (confirmLabel != null) return _ConfirmedSelection<T>(dialog: this);
     final theme = OneUiTheme.of(context);
     final colors = theme.colorScheme;
+    final plain = !_isMenu && _plainChoices(style, options);
     final rows = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -619,6 +620,7 @@ class OneUiSelectionDialog<T> extends StatelessWidget {
             selected: options[i].value == selectedValue,
             showRadioIndicator: showRadioIndicators,
             compact: _isMenu,
+            plain: plain,
             filter: style == OneUiDialogStyle.appFilter,
             onTap: () {
               final value = options[i].value;
@@ -686,7 +688,13 @@ class OneUiSelectionDialog<T> extends StatelessWidget {
     return OneUiDialog(
       style: style,
       title: title,
-      extraContent: rows,
+      extraContent: plain
+          ? _AlertChoices(hasButton: cancelLabel != null, child: rows)
+          : cancelLabel == null &&
+                (style == OneUiDialogStyle.modern ||
+                    style == OneUiDialogStyle.legacy)
+          ? Padding(padding: const EdgeInsets.only(bottom: 24), child: rows)
+          : rows,
       actions: [
         if (cancelLabel != null)
           OneUiDialogAction(
@@ -694,6 +702,38 @@ class OneUiSelectionDialog<T> extends StatelessWidget {
             onPressed: onCancel ?? () => Navigator.of(context).pop(),
           ),
       ],
+    );
+  }
+}
+
+bool _plainChoices<T>(
+  OneUiDialogStyle style,
+  List<OneUiSelectionOption<T>> options,
+) =>
+    (style == OneUiDialogStyle.modern || style == OneUiDialogStyle.legacy) &&
+    options.every(
+      (option) => option.leading == null && option.subtitle == null,
+    );
+
+// RecycleListView sits in contentPanel, not the custom view slot.
+class _AlertChoices extends StatelessWidget {
+  const _AlertChoices({required this.hasButton, required this.child});
+  final bool hasButton;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final bottom = !hasButton
+        ? 20.0
+        : size.width <= size.height
+        ? 16.0
+        : size.height.round() >= 412
+        ? 26.0
+        : 12.0;
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottom),
+      child: child,
     );
   }
 }
@@ -735,33 +775,35 @@ class _ConfirmedSelectionState<T> extends State<_ConfirmedSelection<T>> {
   @override
   Widget build(BuildContext context) {
     final dialog = widget.dialog;
+    final plain = _plainChoices(dialog.style, dialog.options);
+    final rows = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (index, option) in dialog.options.indexed) ...[
+          if (index > 0 && dialog.showDividers)
+            SizedBox(
+              height: 1 / MediaQuery.devicePixelRatioOf(context),
+              width: double.infinity,
+              child: ColoredBox(
+                color: OneUiTheme.of(context).colorScheme.divider,
+              ),
+            ),
+          _SelectionRow<T>(
+            option: option,
+            selected: option.value == _value,
+            showRadioIndicator: dialog.showRadioIndicators,
+            compact: false,
+            plain: plain,
+            filter: dialog.style == OneUiDialogStyle.appFilter,
+            onTap: () => setState(() => _value = option.value),
+          ),
+        ],
+      ],
+    );
     return OneUiDialog(
       style: dialog.style,
       title: dialog.title,
-      extraContent: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final (index, option) in dialog.options.indexed) ...[
-            if (index > 0 && dialog.showDividers)
-              SizedBox(
-                height: 1 / MediaQuery.devicePixelRatioOf(context),
-                width: double.infinity,
-                child: ColoredBox(
-                  color: OneUiTheme.of(context).colorScheme.divider,
-                ),
-              ),
-            _SelectionRow<T>(
-              option: option,
-              selected: option.value == _value,
-              showRadioIndicator: dialog.showRadioIndicators,
-              compact: false,
-              filter: dialog.style == OneUiDialogStyle.appFilter,
-
-              onTap: () => setState(() => _value = option.value),
-            ),
-          ],
-        ],
-      ),
+      extraContent: plain ? _AlertChoices(hasButton: true, child: rows) : rows,
       actions: [
         if (dialog.cancelLabel case final label?)
           OneUiDialogAction(
@@ -785,6 +827,7 @@ class _SelectionRow<T> extends StatelessWidget {
     required this.showRadioIndicator,
     required this.compact,
     this.filter = false,
+    this.plain = false,
     this.multiChoice = false,
   });
   final OneUiSelectionOption<T> option;
@@ -793,6 +836,7 @@ class _SelectionRow<T> extends StatelessWidget {
   final bool showRadioIndicator;
   final bool compact;
   final bool filter;
+  final bool plain;
   final bool multiChoice;
 
   @override
@@ -831,16 +875,47 @@ class _SelectionRow<T> extends StatelessWidget {
         child: Opacity(
           opacity: option.enabled ? 1 : OneUiColors.disabledAlpha,
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: compact ? 30 : 56),
+            constraints: BoxConstraints(
+              minHeight: compact
+                  ? 30
+                  : plain
+                  ? 52
+                  : 56,
+            ),
             child: Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: filter ? (multiChoice ? 24 : 18) : 0,
-                vertical: compact ? 4 : 8,
+                horizontal: filter
+                    ? (multiChoice ? 24 : 18)
+                    : plain && !showRadioIndicator && !multiChoice
+                    ? 4
+                    : 0,
+                vertical: compact
+                    ? 4
+                    : plain
+                    ? 14
+                    : 8,
               ),
               child: Row(
                 children: [
-                  if (multiChoice) ...[indicator, const SizedBox(width: 8)],
-                  if (filter && showRadioIndicator) ...[
+                  if (plain && (multiChoice || showRadioIndicator)) ...[
+                    // Both 32dp listChoiceIndicator drawables begin at
+                    // -2dp. They are drawn over CheckedTextView's padding.
+                    const SizedBox(width: 4),
+                    SizedBox.square(
+                      dimension: 20,
+                      child: OverflowBox(
+                        minWidth: 32,
+                        maxWidth: 32,
+                        minHeight: 32,
+                        maxHeight: 32,
+                        child: Center(child: indicator),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ] else if (multiChoice) ...[
+                    indicator,
+                    const SizedBox(width: 8),
+                  ] else if (filter && showRadioIndicator) ...[
                     SizedBox.square(
                       dimension: 32,
                       child: Center(child: indicator),
@@ -860,7 +935,7 @@ class _SelectionRow<T> extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (showRadioIndicator && !filter)
+                        if (showRadioIndicator && !filter && !plain)
                           SizedBox(
                             height: 2 / MediaQuery.devicePixelRatioOf(context),
                           ),
@@ -1032,28 +1107,31 @@ class _OneUiMultiChoiceDialogState<T> extends State<OneUiMultiChoiceDialog<T>> {
   @override
   Widget build(BuildContext context) {
     final labels = _DialogInputLabels.of(context);
+    final plain = _plainChoices(widget.style, widget.options);
+    final rows = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final option in widget.options)
+          _SelectionRow(
+            option: option,
+            selected: _selected.contains(option.value),
+            showRadioIndicator: false,
+            multiChoice: true,
+            compact: false,
+            plain: plain,
+            filter: widget.style == OneUiDialogStyle.appFilter,
+            onTap: () => setState(() {
+              if (!_selected.remove(option.value)) {
+                _selected.add(option.value);
+              }
+            }),
+          ),
+      ],
+    );
     return OneUiDialog(
       style: widget.style,
       title: widget.title,
-      extraContent: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final option in widget.options)
-            _SelectionRow(
-              option: option,
-              selected: _selected.contains(option.value),
-              showRadioIndicator: false,
-              multiChoice: true,
-              compact: false,
-              filter: widget.style == OneUiDialogStyle.appFilter,
-              onTap: () => setState(() {
-                if (!_selected.remove(option.value)) {
-                  _selected.add(option.value);
-                }
-              }),
-            ),
-        ],
-      ),
+      extraContent: plain ? _AlertChoices(hasButton: true, child: rows) : rows,
       actions: [
         OneUiDialogAction(
           label: widget.cancelLabel ?? labels.cancel,

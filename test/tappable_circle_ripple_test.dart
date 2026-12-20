@@ -55,6 +55,38 @@ Widget _host(
 );
 
 void main() {
+  testWidgets(
+    'extra hit padding leaves ripple coordinates local to the child',
+    (tester) async {
+      await tester.pumpWidget(
+        OneUiApp(
+          home: Center(
+            child: OneUiTappable(
+              key: _key,
+              hitPadding: const EdgeInsetsDirectional.only(start: 12, top: 6),
+              onTap: () {},
+              pressRipple: true,
+              pressRippleRadius: 24,
+              child: const SizedBox.square(dimension: 48),
+            ),
+          ),
+        ),
+      );
+      final target = find.byKey(_key);
+      expect(tester.getSize(target), const Size(60, 54));
+      final gesture = await tester.startGesture(
+        tester.getTopLeft(target) + const Offset(36, 30),
+      );
+      await tester.pump();
+      final clip = tester.widget<ClipOval>(
+        find.descendant(of: target, matching: find.byType(ClipOval)),
+      );
+      final initial = clip.clipper!.getClip(const Size.square(48));
+      expect(initial.center, const Offset(24, 24));
+      await gesture.up();
+      await tester.pumpAndSettle();
+    },
+  );
   for (final drag in [true, false]) {
     testWidgets('the ripple finishes once after an early lift (drag=$drag)', (
       tester,

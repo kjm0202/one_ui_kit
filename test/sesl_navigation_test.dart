@@ -398,7 +398,7 @@ void main() {
       expect(t.widget<Text>(find.text('99+')).style!.fontSize, 11);
       expect(
         t.widget<OneUiBadge>(find.byType(OneUiBadge)).backgroundColor,
-        const Color(0xFFF55429),
+        const Color(0xFFE65B17),
       );
     },
   );

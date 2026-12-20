@@ -136,6 +136,14 @@ class OneUiActionBar extends StatelessWidget {
         !theme.isDark &&
         colors.containerBackground == OneUiColors.lightContainerBackground &&
         MediaQuery.maybeHighContrastOf(context) != true;
+    // DividerButtonLayout selects a translucent outline over the capsule.
+    // Preserve custom surfaces and the higher contrast fallback.
+    final stockDivider =
+        lightCapsule ||
+        (compact &&
+            theme.isDark &&
+            colors.containerBackground == OneUiColors.darkContainerBackground &&
+            MediaQuery.maybeHighContrastOf(context) != true);
     final labelSize = compact && !showIcons ? 17.0 : null;
     final bar = LayoutBuilder(
       builder: (context, constraints) {
@@ -159,8 +167,10 @@ class OneUiActionBar extends StatelessWidget {
               Container(
                 width: 1,
                 height: 16,
-                color: lightCapsule
-                    ? const Color(0xFFDEDEDE)
+                color: stockDivider
+                    ? (theme.isDark
+                          ? const Color(0x3BA3A3A7)
+                          : const Color(0x3B848487))
                     : colors.onSurface.withValues(alpha: 0.28),
               ),
             );
@@ -467,7 +477,23 @@ class OneUiBottomBar extends StatelessWidget {
     final dockItems = items;
     if (dockItems != null) return _buildDock(context, dockItems);
 
-    final colors = OneUiTheme.of(context).colorScheme;
+    final theme = OneUiTheme.of(context);
+    final colors = theme.colorScheme;
+    // Samsung Internet's unthemed, non-blurred BottombarColor profile.
+    // Preserve the app's own palette when the surface or foreground changes.
+    final browserPalette =
+        _browser &&
+        MediaQuery.maybeHighContrastOf(context) != true &&
+        (theme.isDark
+            ? colors.containerBackground ==
+                      OneUiColors.darkContainerBackground &&
+                  colors.onSurface == OneUiColors.darkSettingsTitle
+            : colors.containerBackground ==
+                      OneUiColors.lightContainerBackground &&
+                  colors.onSurface == OneUiColors.lightSettingsTitle);
+    final browserInk = browserPalette
+        ? Color(theme.isDark ? 0xffccccce : 0xff4d4d52)
+        : null;
     final content = LayoutBuilder(
       builder: (context, constraints) {
         final fill = constraints.hasBoundedWidth;
@@ -484,6 +510,7 @@ class OneUiBottomBar extends StatelessWidget {
                     action: action,
                     showLabel: showLabels,
                     compact: _browser,
+                    iconColor: browserInk,
                   ),
                 )
               else
@@ -492,6 +519,7 @@ class OneUiBottomBar extends StatelessWidget {
                     action: action,
                     showLabel: showLabels,
                     compact: _browser,
+                    iconColor: browserInk,
                   ),
                 ),
           ],
@@ -500,7 +528,9 @@ class OneUiBottomBar extends StatelessWidget {
     );
     if (_browser) {
       return ColoredBox(
-        color: colors.containerBackground,
+        color: browserPalette
+            ? Color(theme.isDark ? 0xff17171a : 0xfff6f6f6)
+            : colors.containerBackground,
         child: SizedBox(height: 48, child: content),
       );
     }
@@ -581,7 +611,9 @@ class _ToolbarItem extends StatelessWidget {
     required this.showLabel,
     this.compact = false,
     this.floating = false,
+    this.iconColor,
   });
+  final Color? iconColor;
   final OneUiToolbarAction action;
   final bool showLabel;
   final bool compact;
@@ -595,7 +627,7 @@ class _ToolbarItem extends StatelessWidget {
         ? colors.error
         : action.selected
         ? colors.primary
-        : colors.onSurface;
+        : iconColor ?? colors.onSurface;
     final label = showLabel ? action.label : null;
     final icon = OneUiIcon(action.icon, size: compact ? 24 : 28, color: color);
     final glyph = action.badge == null

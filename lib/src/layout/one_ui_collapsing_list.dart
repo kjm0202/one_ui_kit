@@ -32,6 +32,7 @@ class OneUiCollapsingList extends StatefulWidget {
     this.toolbarContent,
     this.actions = const [],
     this.compactActions = false,
+    this.compactActionEndInset = 12,
     this.showBack = false,
     this.startCollapsed = false,
     this.adaptiveHeader = false,
@@ -39,7 +40,10 @@ class OneUiCollapsingList extends StatefulWidget {
     this.showScrollbar = true,
     this.controller,
     this.bottomPadding = 24,
-  }) : assert(bottomPadding >= 0 && bottomPadding < double.infinity);
+  }) : assert(
+         compactActionEndInset >= 0 && compactActionEndInset < double.infinity,
+       ),
+       assert(bottomPadding >= 0 && bottomPadding < double.infinity);
 
   /// Title used in the toolbar and, by default, the viewing area.
   final String title;
@@ -63,8 +67,12 @@ class OneUiCollapsingList extends StatefulWidget {
   /// Trailing toolbar actions.
   final List<Widget> actions;
 
-  /// Uses the compact 40 dp action slots of [OneUiSliverAppBar.compactActions].
+  /// Uses [OneUiSliverAppBar.compactActions] with 40 dp default slots.
   final bool compactActions;
+
+  /// Extra space after the compact actions, inside the 10 dp page inset.
+  /// Clock uses 6 dp in addition to the page inset for a total of 16 dp.
+  final double compactActionEndInset;
 
   /// Whether to infer a back button when [leading] is absent.
   final bool showBack;
@@ -170,6 +178,7 @@ class _OneUiCollapsingListState extends State<OneUiCollapsingList> {
                   toolbarContent: widget.toolbarContent,
                   actions: widget.actions,
                   compactActions: widget.compactActions,
+                  compactActionEndInset: widget.compactActionEndInset,
                   automaticallyImplyLeading: widget.showBack,
                   expandedHeight: toolbar + extent,
                   collapsedHeight: toolbar,

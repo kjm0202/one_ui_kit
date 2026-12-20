@@ -61,6 +61,19 @@ class GalaxyPhotoDemo extends StatefulWidget {
 }
 
 class _GalaxyPhotoDemoState extends State<GalaxyPhotoDemo> {
+  // menu_mx_albums selects a 72-unit vector, drawn at 24dp.
+  static const _searchIcon = OneUiIconData(
+    name: 'tw_ic_ab_search_mtrl',
+    viewBoxWidth: 72,
+    viewBoxHeight: 72,
+    paths: [
+      'M14.3629,31.2345C14.3629,21.9285 21.9319,14.3625 31.2379,14.3625C40.5439,14.3625 48.1129,21.9285 48.1129,31.2345C48.1129,40.5405 40.5439,48.1125 31.2379,48.1125C21.9319,48.1125 14.3629,40.5405 14.3629,31.2345M61.4779,58.2975L47.8519,44.6685C50.8249,40.9935 52.6129,36.3195 52.6129,31.2345C52.6129,19.4475 43.0249,9.8625 31.2379,9.8625C19.4509,9.8625 9.8629,19.4475 9.8629,31.2345C9.8629,43.0215 19.4509,52.6125 31.2379,52.6125C36.3199,52.6125 40.9969,50.8215 44.6689,47.8485L58.2979,61.4775C58.7359,61.9185 59.3119,62.1375 59.8879,62.1375C60.4639,62.1375 61.0399,61.9185 61.4779,61.4775C62.3569,60.5985 62.3569,59.1735 61.4779,58.2975',
+    ],
+  );
+  Color get _menuColor => OneUiTheme.of(context).isDark
+      ? const Color(0xFFFAFAFA)
+      : const Color(0xFF252525);
+
   final _favorites = ValueNotifier<Set<String>>({'jeju'});
   final _localAlbums = [..._sampleAlbums];
   final _moreKey = GlobalKey();
@@ -606,12 +619,14 @@ class _GalaxyPhotoDemoState extends State<GalaxyPhotoDemo> {
         OneUiIconButton(
           icon: OneUiIcons.add,
           tooltip: '앨범 추가',
+          color: _menuColor,
           size: 40,
           onPressed: _createAlbum,
         ),
       OneUiIconButton(
-        icon: OneUiIcons.search,
+        icon: _searchIcon,
         tooltip: '갤러리 검색',
+        color: _menuColor,
         size: 40,
         onPressed: _searchGallery,
       ),
@@ -823,8 +838,18 @@ class _GalaxyPhotoDemoState extends State<GalaxyPhotoDemo> {
                   : null,
               cover: album.stacked
                   ? _StackedAlbumCover(photo: album.preview)
-                  : album.preview == null
-                  ? const Center(child: OneUiIcon(OneUiIcons.folderOutline))
+                  : null,
+              emptyCover: !album.stacked && album.preview == null
+                  ? FittedBox(
+                      fit: BoxFit.contain,
+                      child: OneUiIcon(
+                        _emptyAlbumIcon,
+                        size: 60,
+                        color: OneUiTheme.of(context).isDark
+                            ? const Color(0x33fcfcff)
+                            : const Color(0x33010101),
+                      ),
+                    )
                   : null,
               onTap: () => _showAlbum(album),
             ),
@@ -833,6 +858,44 @@ class _GalaxyPhotoDemoState extends State<GalaxyPhotoDemo> {
     },
   );
 }
+
+// empty_album_view_layout fills the space above the title with a fitCenter
+// ImageView. The drawable keeps the original transparent optical margins.
+const _emptyAlbumIcon = OneUiIconData(
+  name: 'gallery_ic_album_no_pic',
+  viewBoxWidth: 60,
+  viewBoxHeight: 60,
+  fillEvenOdd: true,
+  paths: [
+    'M30,34.9638C27.2616,34.9638 25.0409,32.7438 25.0409,30.0061'
+        'C25.0409,27.267 27.2616,25.0463 30,25.0463C32.7384,25.0463 34.9591,27.267 34.9591,30.0061'
+        'C34.9591,32.7438 32.7384,34.9638 30,34.9638M46.5646,32.3964L37.3285,30.0067'
+        'L46.568,27.6319C47.9678,27.3464 49.2882,26.6084 50.2841,25.4355'
+        'C52.1458,23.2438 52.3323,20.1882 50.9662,17.8363'
+        'C49.6013,15.4817 46.8575,14.1256 44.0288,14.6555'
+        'C42.5179,14.939 41.221,15.7187 40.2797,16.7913L33.7154,23.5488L36.2647,14.4797'
+        'C36.7198,13.127 36.7441,11.6134 36.2303,10.1644'
+        'C35.2675,7.4529 32.7196,5.7601 29.998,5.7601'
+        'C27.2764,5.7608 24.7278,7.4535 23.7663,10.1657'
+        'C23.2526,11.6147 23.2775,13.1284 23.7326,14.4811L26.2751,23.5205L19.7432,16.7731'
+        'C18.8045,15.6991 17.5091,14.9181 15.9968,14.6319'
+        'C13.1701,14.0973 10.4249,15.448 9.0547,17.7999'
+        'C7.6852,20.1505 7.8649,23.2061 9.7247,25.4005'
+        'C10.7185,26.5748 12.0382,27.3168 13.4354,27.6036L22.6708,29.9939L13.432,32.3688'
+        'C12.0329,32.6536 10.7125,33.3929 9.7159,34.5652'
+        'C7.8542,36.7562 7.6677,39.8118 9.0338,42.1651'
+        'C10.3994,44.5183 13.1425,45.8751 15.9718,45.3445'
+        'C17.4821,45.0617 18.779,44.2813 19.7203,43.2094L26.2846,36.4525L23.736,45.5209'
+        'C23.2808,46.8737 23.2566,48.3873 23.7703,49.8363'
+        'C24.7325,52.5478 27.2804,54.2406 30.002,54.2399'
+        'C32.7236,54.2399 35.2722,52.5471 36.2344,49.835'
+        'C36.7474,48.386 36.7232,46.873 36.2674,45.5196L33.7242,36.4788L40.2568,43.2269'
+        'C41.1955,44.3009 42.4916,45.0826 44.0032,45.3688'
+        'C46.8299,45.9034 49.5757,44.5534 50.9453,42.2007'
+        'C52.3148,39.8495 52.1357,36.7946 50.276,34.5995'
+        'C49.2822,33.4266 47.9624,32.6846 46.5646,32.3964',
+  ],
+);
 
 class _StackedAlbumCover extends StatelessWidget {
   const _StackedAlbumCover({required this.photo});
@@ -1406,6 +1469,118 @@ extension _FileMetadata on _FileEntry {
   int get type => category == 4 ? 1 : category;
 }
 
+// HomeCategoryAdapter binds UiItemType.getIconResId() before tinting the
+// 44dp oval separately. Each source uses a non-mirrored 24×24 viewport.
+class _HomeCategoryGlyph extends CustomPainter {
+  const _HomeCategoryGlyph(this.index);
+  final int index;
+  static const _image = OneUiIconData(
+    name: "category_image",
+    paths: [
+      'M20.571,7.543C20.571,6.103 20.571,5.383 20.291,4.833C20.045,4.349 19.651,3.956 19.167,3.709C18.617,3.429 17.897,3.429 16.457,3.429H7.543C6.103,3.429 5.383,3.429 4.832,3.709C4.349,3.956 3.955,4.349 3.709,4.833C3.428,5.383 3.428,6.103 3.428,7.543V16.457C3.428,17.897 3.428,18.618 3.709,19.167C3.955,19.651 4.349,20.045 4.832,20.291C5.383,20.572 6.103,20.572 7.543,20.572H16.457C17.897,20.572 18.617,20.572 19.167,20.291C19.651,20.045 20.045,19.651 20.291,19.167C20.571,18.618 20.571,17.897 20.571,16.457V7.543Z',
+      'M11.093,21.25L11.098,15.517L8.706,12.978C8.245,12.489 7.468,12.489 7.008,12.978L3.331,16.881L3.338,21.25L11.093,21.25Z',
+      'M21.047,22.75L21.151,15.623L16.4,10.579C15.939,10.09 15.162,10.09 14.701,10.579L3.235,22.75H21.047Z',
+    ],
+    fillEvenOdd: false,
+  );
+  static const _documents = OneUiIconData(
+    name: "category_documents",
+    paths: [
+      'M20.572,9.363H14.637V3.429L20.572,9.363Z',
+      'M18.623,20.572C19.699,20.572 20.571,19.7 20.571,18.624V9.364H16.585C15.509,9.364 14.637,8.492 14.637,7.416V3.43H5.377C4.301,3.43 3.429,4.303 3.429,5.379V18.624C3.429,19.7 4.301,20.572 5.377,20.572H18.623ZM6.546,9.079V7.131H12V9.079H6.546ZM6.546,12.975V11.027H17.454V12.975H6.546ZM6.546,16.871V14.923H17.454V16.871H6.546Z',
+    ],
+    fillEvenOdd: true,
+  );
+  static const _video = OneUiIconData(
+    name: "category_video",
+    paths: [
+      'M18.428,3.429C19.612,3.429 20.571,4.388 20.571,5.572V18.429C20.571,19.612 19.612,20.572 18.428,20.572H5.571C4.388,20.572 3.428,19.612 3.428,18.429V5.572C3.428,4.388 4.388,3.429 5.571,3.429H18.428Z',
+      'M15.364,11.42C15.791,11.689 15.791,12.311 15.364,12.58L10.265,15.792C9.809,16.079 9.214,15.751 9.214,15.211V8.788C9.214,8.249 9.809,7.92 10.265,8.208L15.364,11.42Z',
+      'M11.572,12L9.484,15.756C9.324,15.634 9.215,15.443 9.214,15.212V8.788C9.214,8.557 9.323,8.365 9.484,8.243L11.572,12Z',
+      'M15.685,12C15.685,12.223 15.578,12.446 15.365,12.58L10.266,15.792C10.005,15.956 9.699,15.918 9.485,15.756L11.571,12H15.685Z',
+    ],
+    fillEvenOdd: false,
+  );
+  static const _audio = OneUiIconData(
+    name: "category_audio",
+    paths: [
+      'M19.423,10.973V9.532C19.423,7.093 17.644,3.56 13.827,3.56H13.036C12.746,3.56 12.509,3.796 12.509,4.087V15.64',
+      'M13.438,15.842C13.438,18.369 11.388,20.417 8.863,20.417C6.334,20.417 4.288,18.369 4.288,15.842C4.288,13.314 6.334,11.267 8.863,11.267C11.388,11.267 13.438,13.314 13.438,15.842Z',
+    ],
+    fillEvenOdd: true,
+  );
+  static const _downloads = OneUiIconData(
+    name: "category_downloads",
+    paths: [
+      'M17.726,10.543L11.998,16.27L6.271,10.543',
+      'M6.25,19.5H17.75',
+      'M12,4.815V15.815',
+    ],
+    fillEvenOdd: false,
+  );
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint();
+    void fill(Path path, int argb) {
+      canvas.drawPath(
+        path,
+        paint
+          ..style = PaintingStyle.fill
+          ..color = Color(argb),
+      );
+    }
+
+    void stroke(Path path, int argb, double width) {
+      canvas.drawPath(
+        path,
+        paint
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = Color(argb),
+      );
+    }
+
+    switch (index) {
+      case 0:
+        final frame = _image.parsedPaths.first;
+        fill(frame, 0x99EC5780);
+        canvas.save();
+        canvas.clipPath(frame);
+        for (final mountain in _image.parsedPaths.skip(1)) {
+          fill(mountain, 0xFFEC5780);
+        }
+        canvas.restore();
+        // Two 90-degree-rotated SVG elliptical arcs form the sun.
+        canvas.drawOval(
+          const Rect.fromLTRB(6.184, 6.311, 8.905, 9.169),
+          paint..color = const Color(0xCCFFFFFF),
+        );
+      case 1:
+        fill(_documents.parsedPaths.first, 0xFFD49C47);
+        fill(_documents.parsedPaths.last, 0xFFE8BE7F);
+      case 2:
+        const colors = [0xFF893DD3, 0xFFF4E8FF, 0xFFDFBDFF, 0xFFE7CFFF];
+        for (final (i, path) in _video.parsedPaths.indexed) {
+          fill(path, colors[i]);
+        }
+      case 3:
+        stroke(_audio.parsedPaths.first, 0xFF6A72E6, 1.85714);
+        fill(_audio.parsedPaths.last, 0xFFA6AAF0);
+      case 4:
+        for (final path in _downloads.parsedPaths) {
+          stroke(path, 0xFF5AD0B9, 1.5);
+        }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HomeCategoryGlyph oldDelegate) =>
+      oldDelegate.index != index;
+}
+
 class GalaxyFilesDemo extends StatefulWidget {
   const GalaxyFilesDemo({super.key});
 
@@ -1414,6 +1589,15 @@ class GalaxyFilesDemo extends StatefulWidget {
 }
 
 class _GalaxyFilesDemoState extends State<GalaxyFilesDemo> {
+  static const _internalStorage = OneUiIconData(
+    name: 'home_internal_storage_myfiles',
+    strokePathIndices: [0],
+    paths: [
+      'M15.6,3.7H8.4C7.295,3.7 6.4,4.595 6.4,5.7V18.3C6.4,19.405 7.295,20.3 8.4,20.3H15.6C16.705,20.3 17.6,19.405 17.6,18.3V5.7C17.6,4.595 16.705,3.7 15.6,3.7Z',
+      'M12,7.3C12.552,7.3 13,6.852 13,6.3C13,5.748 12.552,5.3 12,5.3C11.448,5.3 11,5.748 11,6.3C11,6.852 11.448,7.3 12,7.3Z',
+    ],
+  );
+
   final _history = <String>[];
   final _rememberSearches = ValueNotifier(true);
   static const _accent = Color(0xFF916019);
@@ -1553,7 +1737,16 @@ class _GalaxyFilesDemoState extends State<GalaxyFilesDemo> {
         ),
         child: SizedBox.square(
           dimension: 44,
-          child: Center(child: OneUiIcon(glyph, size: 26, color: color)),
+          child: Center(
+            // centerInside does not enlarge the intrinsic 24dp drawable to
+            // the entire 26dp content slot. The ZIP shortcut is demo-only.
+            child: index == 5
+                ? OneUiIcon(glyph, size: 26, color: color)
+                : CustomPaint(
+                    size: const Size.square(24),
+                    painter: _HomeCategoryGlyph(index),
+                  ),
+          ),
         ),
       );
       void open() => _openFiles(
@@ -1609,7 +1802,9 @@ class _GalaxyFilesDemoState extends State<GalaxyFilesDemo> {
     }
 
     return OneUiCard(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: landscape
+          ? const EdgeInsets.symmetric(horizontal: 6)
+          : const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       child: Column(
         children: [
           if (landscape)
@@ -1801,33 +1996,44 @@ class _GalaxyFilesDemoState extends State<GalaxyFilesDemo> {
           children: [
             OneUiListTile(
               title: '내장 저장공간',
-              padding: _storagePadding,
+              // home_list_item_with_graph pads only the text column. A tall
+              // usage label must not add 14dp above and below the graph.
+              minHeight: 56,
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 18, 0),
+              titleWidget: const Padding(
+                padding: EdgeInsets.only(top: 14),
+                child: Text('내장 저장공간'),
+              ),
+              subtitleWidget: const Padding(
+                padding: EdgeInsets.only(bottom: 14),
+                child: Text('38% 사용 중'),
+              ),
               leadingGap: 18,
               subtitleGap: 0,
               titleStyle: _fileTitle,
               subtitleStyle: _fileSummary,
               subtitle: '38% 사용 중',
-              leading: const OneUiIcon(OneUiIcons.storage),
+              leading: OneUiIcon(
+                _internalStorage,
+                color: OneUiTheme.of(context).isDark
+                    ? const Color(0xFFEAEAEB)
+                    : const Color(0xFF252528),
+              ),
               trailingGap: 6,
-              trailing: SizedBox(
-                width: 111,
-                child: Stack(
-                  alignment: Alignment.center,
+              // Keep the demo's larger label bounded at high text scales.
+              trailing: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 111),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    ExcludeSemantics(
-                      child: OneUiLinearProgressIndicator(
-                        value: 48 / 128,
-                        minHeight: 25,
-                        borderRadius: BorderRadius.circular(10),
-                        color: OneUiTheme.of(context).colorScheme.primary
-                            .withValues(alpha: .37),
-                      ),
-                    ),
                     Text(
                       '48 GB / 128 GB',
                       style: OneUiTheme.of(context).textTheme.labelSmall
                           .copyWith(fontSize: 13),
                     ),
+                    const SizedBox(height: 3),
+                    const _StorageUsageGraph(),
                   ],
                 ),
               ),
@@ -1863,6 +2069,52 @@ class _GalaxyFilesDemoState extends State<GalaxyFilesDemo> {
       ],
     ),
   );
+}
+
+// home_list_item_with_graph uses a capsule outline over a rectangular
+// rateView. The default theme preserves both alpha stages of UsageGraph.
+class _StorageUsageGraph extends StatelessWidget {
+  const _StorageUsageGraph();
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = OneUiTheme.of(context).isDark;
+    const radius = BorderRadius.all(Radius.circular(5));
+    return Container(
+      key: const ValueKey('my-files-usage-graph'),
+      width: 82,
+      height: 10,
+      foregroundDecoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(
+          width: .4,
+          color: dark ? const Color(0xFF636368) : const Color(0xFFCCCCCE),
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: ColoredBox(
+          color: dark ? const Color(0xFF252528) : const Color(0xFFF3F3F5),
+          child: const FractionallySizedBox(
+            widthFactor: 48 / 128,
+            alignment: AlignmentDirectional.centerStart,
+            child: Opacity(
+              opacity: .7,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: AlignmentDirectional.centerStart,
+                    end: AlignmentDirectional.centerEnd,
+                    colors: [Color(0xB3387AFF), Color(0xFF5AD0B9)],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _FileSearch extends StatefulWidget {
@@ -2053,8 +2305,6 @@ class _FileSearchState extends State<_FileSearch> {
               Text('시간', style: theme.textTheme.labelMedium),
               const SizedBox(height: 6),
               Wrap(
-                spacing: 6,
-                runSpacing: 6,
                 children: [
                   for (final (days, label) in const [
                     (1, '어제'),
@@ -2062,6 +2312,8 @@ class _FileSearchState extends State<_FileSearch> {
                     (30, '지난 30일'),
                   ])
                     OneUiChip(
+                      style: OneUiChipStyle.filesFilter,
+                      showCheckmark: false,
                       labelStyle: _chipLabel,
                       label: label,
                       selected: _days == days,
@@ -2074,8 +2326,6 @@ class _FileSearchState extends State<_FileSearch> {
               Text('유형', style: theme.textTheme.labelMedium),
               const SizedBox(height: 6),
               Wrap(
-                spacing: 6,
-                runSpacing: 6,
                 children: [
                   for (final type in const [
                     '이미지',
@@ -2086,6 +2336,8 @@ class _FileSearchState extends State<_FileSearch> {
                     '압축 파일',
                   ])
                     OneUiChip(
+                      style: OneUiChipStyle.filesFilter,
+                      showCheckmark: false,
                       labelStyle: _chipLabel,
                       label: type,
                       selected: _types.contains(type),
@@ -2136,11 +2388,12 @@ class _FileSearchState extends State<_FileSearch> {
           )
         else
           Wrap(
-            spacing: 6,
-            runSpacing: 6,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               for (final item in widget.history)
                 OneUiChip(
+                  style: OneUiChipStyle.filesRecent,
                   labelStyle: _chipLabel,
                   label: item,
                   onTap: () => _runQuery(item),
@@ -2167,6 +2420,7 @@ class _FileSearchState extends State<_FileSearch> {
         padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
         child: OneUiSearchBar(
           compact: true,
+          actionStyle: OneUiSearchActionStyle.myFiles,
           hintText: '무엇을 찾고 있나요?',
           voiceLabel: '음성 검색',
           clearLabel: '검색어 지우기',
@@ -2183,16 +2437,13 @@ class _FileSearchState extends State<_FileSearch> {
             semanticsLabel: '더보기',
             onTap: _openMenu,
             shape: const CircleBorder(),
-            child: SizedBox.square(
+            child: const SizedBox.square(
               dimension: 36,
               child: Center(
                 child: OneUiIcon(
                   // sesl_ic_search_more has a centered axis in its 24 dp slot.
                   OneUiIcons.toolbarMore,
                   size: 24,
-                  color: theme.isDark
-                      ? OneUiColors.lightContainerBackground
-                      : const Color(0xFF252528),
                 ),
               ),
             ),

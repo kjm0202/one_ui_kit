@@ -5,6 +5,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:one_ui_kit/one_ui_kit.dart';
 
+import 'fixtures/applied_icon_ink.dart';
+
 void main() {
   const tabs = [
     OneUiNavigationDestination(icon: OneUiIcons.dialpad, label: '키패드'),
@@ -124,7 +126,8 @@ void main() {
     );
     expect(
       tester.getSize(find.byType(OneUiCollapsedSearch)),
-      const Size(200, 52),
+      // My Files home_search_view sets the plate height outside the drawable.
+      const Size(200, 53),
     );
     await tester.tap(find.text('Search'));
     await tester.pumpAndSettle();
@@ -735,32 +738,12 @@ void main() {
   );
 
   testWidgets('Health glyph silhouettes at 3x', (tester) async {
-    // Width, height and approximate covered area, measured in physical
-    // pixels, including all four selected states and the docked action.
-    final samples = {
-      OneUiAppTabIcons.healthHome: (62, 59, 1007),
-      OneUiAppTabIcons.healthHomeSelected: (62, 59, 2596),
-      OneUiAppTabIcons.healthTogether: (55, 55, 719),
-      OneUiAppTabIcons.healthTogetherSelected: (55, 55, 2154),
-      OneUiAppTabIcons.healthDiscover: (62, 62, 1116),
-      OneUiAppTabIcons.healthDiscoverSelected: (60, 60, 2472),
-      OneUiAppTabIcons.healthFitness: (62, 57, 991),
-      OneUiAppTabIcons.healthFitnessSelected: (62, 59, 2946),
-      OneUiAppTabIcons.healthQuickAdd: (54, 52, 639),
-      OneUiAppTabIcons.healthFavorites: (59, 59, 1273),
-      OneUiAppTabIcons.healthFavoritesSelected: (58, 57, 2251),
-      OneUiAppTabIcons.healthActivity: (70, 67, 1248),
-      OneUiAppTabIcons.healthActivitySelected: (64, 64, 1794),
-      OneUiAppTabIcons.healthSleep: (61, 64, 979),
-      OneUiAppTabIcons.healthSleepSelected: (58, 61, 2098),
-      OneUiAppTabIcons.healthVitals: (70, 60, 896),
-      OneUiAppTabIcons.healthVitalsSelected: (69, 58, 2516),
-      OneUiAppTabIcons.healthMindfulness: (64, 67, 1000),
-      OneUiAppTabIcons.healthMindfulnessSelected: (62, 65, 1869),
-      OneUiAppTabIcons.healthDiet: (58, 66, 1312),
-      OneUiAppTabIcons.healthDietSelected: (56, 64, 1985),
-    };
-    final icons = samples.keys;
+    // Exercise the same independent 3× masks through real layout. A 28dp
+    // cell must preserve the source's optical inset, including asymmetric art.
+    final icons = samsungIconInk.keys
+        .where((i) => i.name.startsWith('appTabHealth'))
+        .toList();
+    expect(icons, hasLength(21));
     expect(OneUiAppTabIcons.values, containsAll(icons));
     final key = GlobalKey();
     await tester.pumpWidget(
@@ -778,7 +761,7 @@ void main() {
                     child: Center(
                       child: OneUiIcon(
                         icon,
-                        size: icon.viewBoxWidth,
+                        size: samsungIconInk[icon]!.$1.toDouble(),
                         color: OneUiColors.white,
                       ),
                     ),
@@ -801,7 +784,6 @@ void main() {
       }
     });
     for (final (i, icon) in icons.indexed) {
-      var count = 0;
       var coverage = 0.0;
       var centerCoverage = 0.0;
       var bounds = Rect.zero;
@@ -809,8 +791,8 @@ void main() {
         for (var x = 0; x < 84; x++) {
           final offset = (y * icons.length * 84 + i * 84 + x) * 4;
           final alpha = image!.getUint8(offset + 3);
+          coverage += alpha / 255;
           if (icon == OneUiAppTabIcons.healthDiscover) {
-            coverage += alpha / 255;
             // The needle is isolated from the rim by a transparent gap.
             final dx = x + .5 - 42;
             final dy = y + .5 - 42;
@@ -818,28 +800,27 @@ void main() {
           }
           if (alpha < 128) continue;
           final pixel = Rect.fromLTWH(x.toDouble(), y.toDouble(), 1, 1);
-          bounds = count == 0 ? pixel : bounds.expandToInclude(pixel);
-          count++;
+          bounds = bounds.isEmpty ? pixel : bounds.expandToInclude(pixel);
         }
       }
-      final (width, height, area) = samples[icon]!;
-      expect(bounds.width, closeTo(width, 3), reason: icon.name);
-      expect(bounds.height, closeTo(height, 3), reason: icon.name);
-      expect(bounds.center.dx, closeTo(42, 3), reason: icon.name);
-      expect(bounds.center.dy, closeTo(42, 3), reason: icon.name);
+      final (slot, l, t, r, b, alpha) = samsungIconInk[icon]!;
+      final pad = (28 - slot) * 3 / 2;
+      expect(bounds.left, closeTo(pad + l, 1), reason: icon.name);
+      expect(bounds.top, closeTo(pad + t, 1), reason: icon.name);
+      expect(bounds.right, closeTo(pad + r, 1), reason: icon.name);
+      expect(bounds.bottom, closeTo(pad + b, 1), reason: icon.name);
+      expect(
+        coverage,
+        closeTo(alpha / 255, alpha / 255 * .03),
+        reason: icon.name,
+      );
       if (icon == OneUiAppTabIcons.healthDiscover) {
-        // Alpha sums from the 72px S25 tab, independent of the binary mask.
-        expect(coverage, closeTo(1108.51, 1108.51 * .03), reason: icon.name);
+        // Submask measured inside the original 72px Health compass.
         expect(
           centerCoverage,
           closeTo(402.49, 402.49 * .03),
           reason: icon.name,
         );
-      }
-      if (area > 0) {
-        expect(count, closeTo(area, area * .12), reason: icon.name);
-      } else {
-        expect(count, greaterThan(2000), reason: icon.name);
       }
     }
   });

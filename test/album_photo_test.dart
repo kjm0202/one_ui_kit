@@ -135,6 +135,11 @@ void main() {
     (t) async {
       final photo = _Photo()..frames.emit(const Color(0xff4488ee));
       await t.pumpWidget(_card(photo, blur: false));
+      // Turning off the effect does not select Gallery's other grid layout.
+      expect(
+        t.widget<ClipRRect>(find.byType(ClipRRect)).borderRadius,
+        const BorderRadius.all(Radius.circular(12)),
+      );
       expect(layers, findsOneWidget);
       expect(find.byType(BackdropFilter), findsNothing);
       for (final style in [

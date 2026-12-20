@@ -295,8 +295,8 @@ void main() {
         final dx = tester.getTopLeft(destination).dx * sign;
         expect(dx / width, closeTo(1 - progress, .008));
         expect(
-          tester.getTopLeft(previous).dx * sign / width,
-          closeTo(-progress / 3, .008),
+          tester.getTopLeft(previous).dx * sign,
+          closeTo(-120 * progress, 1),
         );
         // The bottom page ends at the exact moving edge, even in RTL.
         final clip = tester
@@ -345,95 +345,103 @@ void main() {
   }
 
   for (final direction in TextDirection.values) {
-    testWidgets('no background flash or seam in ${direction.name} slides', (
-      t,
-    ) async {
-      const surface = ValueKey('viewport');
-      const oldColor = Color(0xff00ff00);
-      const newColor = Color(0xff0000ff);
-      final nav = GlobalKey<NavigatorState>();
-      t.view.devicePixelRatio = 2.625;
-      addTearDown(t.view.resetDevicePixelRatio);
-      await t.pumpWidget(
-        OneUiApp(
-          navigatorKey: nav,
-          themeMode: direction == TextDirection.ltr
-              ? OneUiThemeMode.light
-              : OneUiThemeMode.dark,
-          // The route width differs from the MediaQuery width.
-          builder: (_, child) => Center(
-            child: SizedBox(
-              width: 127,
-              height: 48,
-              child: RepaintBoundary(
-                key: surface,
-                child: Directionality(textDirection: direction, child: child!),
+    for (final localWidth in [95.0, 127.0]) {
+      testWidgets(
+        'no background flash or seam in ${direction.name} slides at $localWidth',
+        (t) async {
+          const surface = ValueKey('viewport');
+          const oldColor = Color(0xff00ff00);
+          const newColor = Color(0xff0000ff);
+          final nav = GlobalKey<NavigatorState>();
+          t.view.devicePixelRatio = 2.625;
+          addTearDown(t.view.resetDevicePixelRatio);
+          await t.pumpWidget(
+            OneUiApp(
+              navigatorKey: nav,
+              themeMode: direction == TextDirection.ltr
+                  ? OneUiThemeMode.light
+                  : OneUiThemeMode.dark,
+              // The route width differs from the MediaQuery width.
+              builder: (_, child) => Center(
+                child: SizedBox(
+                  width: localWidth,
+                  height: 48,
+                  child: RepaintBoundary(
+                    key: surface,
+                    child: Directionality(
+                      textDirection: direction,
+                      child: child!,
+                    ),
+                  ),
+                ),
               ),
+              home: const ColoredBox(color: oldColor),
             ),
-          ),
-          home: const ColoredBox(color: oldColor),
-        ),
-      );
-      final screen = t.renderObject<RenderRepaintBoundary>(find.byKey(surface));
-      Future<void> expectCovered() async {
-        final row = (await t.runAsync(() async {
-          final frame = await screen.toImage(
-            pixelRatio: t.view.devicePixelRatio,
           );
-          try {
-            final rgba = (await frame.toByteData(
-              format: ui.ImageByteFormat.rawRgba,
-            ))!;
-            // Exclude only the partially covered pixel at the viewport edge.
-            return [
-              for (var i = 0; i < frame.width - 1; i++)
-                rgba.getUint32((frame.width * (frame.height ~/ 2) + i) * 4),
-            ];
-          } finally {
-            frame.dispose();
+          final screen = t.renderObject<RenderRepaintBoundary>(
+            find.byKey(surface),
+          );
+          Future<void> expectCovered() async {
+            final row = (await t.runAsync(() async {
+              final frame = await screen.toImage(
+                pixelRatio: t.view.devicePixelRatio,
+              );
+              try {
+                final rgba = (await frame.toByteData(
+                  format: ui.ImageByteFormat.rawRgba,
+                ))!;
+                // Exclude only the partially covered pixel at the viewport edge.
+                return [
+                  for (var i = 0; i < frame.width - 1; i++)
+                    rgba.getUint32((frame.width * (frame.height ~/ 2) + i) * 4),
+                ];
+              } finally {
+                frame.dispose();
+              }
+            }))!;
+            for (final pixel in row) {
+              final red = pixel >> 24;
+              final green = (pixel >> 16) & 255;
+              final blue = (pixel >> 8) & 255;
+              // A gap shows up as either a transparent pixel, the root background
+              // or an edge without the original blue or dimmed green content.
+              if ((pixel & 255) != 255 || red != 0 || green + blue < 205) {
+                fail(
+                  'Lost content at pixel ${row.indexOf(pixel)}: ${pixel.toRadixString(16)}',
+                );
+              }
+            }
+            expect(row.any((pixel) => pixel == 0x0000ffff), isTrue);
+            expect(row.any((pixel) => (pixel & 0x00ff0000) != 0), isTrue);
           }
-        }))!;
-        for (final pixel in row) {
-          final red = pixel >> 24;
-          final green = (pixel >> 16) & 255;
-          final blue = (pixel >> 8) & 255;
-          // A gap shows up as either a transparent pixel, the root background
-          // or an edge without the original blue or dimmed green content.
-          if ((pixel & 255) != 255 || red != 0 || green + blue < 205) {
-            fail(
-              'Lost content at pixel ${row.indexOf(pixel)}: ${pixel.toRadixString(16)}',
+
+          Future<void> push() async {
+            nav.currentState!.push(
+              OneUiPageRoute<void>(
+                builder: (_) => const ColoredBox(color: newColor),
+              ),
             );
+            await t.pump();
+            await t.pump(const Duration(milliseconds: 91));
+            await expectCovered();
           }
-        }
-        expect(row.any((pixel) => pixel == 0x0000ffff), isTrue);
-        expect(row.any((pixel) => (pixel & 0x00ff0000) != 0), isTrue);
-      }
 
-      Future<void> push() async {
-        nav.currentState!.push(
-          OneUiPageRoute<void>(
-            builder: (_) => const ColoredBox(color: newColor),
-          ),
-        );
-        await t.pump();
-        await t.pump(const Duration(milliseconds: 91));
-        await expectCovered();
-      }
-
-      await push();
-      await t.pumpAndSettle();
-      nav.currentState!.pop();
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 77));
-      await expectCovered();
-      await t.pumpAndSettle();
-      await push();
-      nav.currentState!.pop();
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 41));
-      await expectCovered();
-      await t.pumpAndSettle();
-    });
+          await push();
+          await t.pumpAndSettle();
+          nav.currentState!.pop();
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 77));
+          await expectCovered();
+          await t.pumpAndSettle();
+          await push();
+          nav.currentState!.pop();
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 41));
+          await expectCovered();
+          await t.pumpAndSettle();
+        },
+      );
+    }
   }
 
   testWidgets('a pop during a push reverses from the current position', (

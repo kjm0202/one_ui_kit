@@ -44,9 +44,10 @@ void main() {
     expect(sliders, findsNWidgets(7));
     double level(int index) =>
         tester.widget<OneUiSlider>(sliders.at(index)).value;
-    // The APK sesl_action_bar_default_height is 56dp; the old header was 60dp.
-    expect(tester.getCenter(sliders.first).dy * 3, closeTo(490, 3));
-    expect(tester.getCenter(sliders.at(4)).dy * 3, closeTo(1690, 3));
+    // Native S25 h442dp toolbar ends at 295px. The first track spans
+    // y=478..519px, and the next group starts with y=1678..1719px.
+    expect(tester.getCenter(sliders.first).dy * 3, closeTo(499, .1));
+    expect(tester.getCenter(sliders.at(4)).dy * 3, closeTo(1699, .1));
     final ring = level(0);
     final media = level(1);
     await tester.drag(sliders.at(1), const Offset(120, 0));
@@ -66,7 +67,7 @@ void main() {
     await _back(tester);
     await _tap(tester, '진동 세기');
     expect(sliders, findsNWidgets(4));
-    expect(tester.getCenter(sliders.first).dy * 3, closeTo(518, 3));
+    expect(tester.getCenter(sliders.first).dy * 3, closeTo(530, .1));
     final call = level(0);
     await tester.drag(sliders.first, const Offset(-120, 0));
     await tester.pumpAndSettle();

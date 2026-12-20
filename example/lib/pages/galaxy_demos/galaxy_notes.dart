@@ -132,43 +132,25 @@ class _GalaxyNotesDemoState extends State<GalaxyNotesDemo> {
       ],
       fab: Padding(
         padding: const EdgeInsetsDirectional.only(end: 13, bottom: 21),
-        child: OneUiTheme(
-          data: theme.copyWith(
-            colorScheme: theme.colorScheme.copyWith(
-              primary: theme.isDark
-                  ? OneUiColors.darkForeground
-                  : OneUiColors.white,
-              onPrimary: const Color(0xFFE36A55),
-            ),
-          ),
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x23000000),
-                  blurRadius: 8,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-            child: OneUiFloatingActionButton(
-              icon: OneUiIcons.editOutline,
-              semanticsLabel: '노트 작성',
-              onPressed: _edit,
-            ),
-          ),
-        ),
+        child: GalaxyComposeButton.notes(onPressed: _edit),
       ),
       children: [
         for (final group in groups.entries) ...[
-          OneUiSectionHeader(
-            title: group.key,
-            titleStyle: const TextStyle(fontSize: 14),
-            padding: EdgeInsets.fromLTRB(2, 14, 2, _grid ? 14 : 8),
+          // S25 notes_subheader_holder from y863 to y988 at 3px/dp.
+          // The grid thumbnail starts 2dp below its root_cardview.
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 125 / 3),
+            child: OneUiSectionHeader(
+              title: group.key,
+              titleStyle: const TextStyle(fontSize: 14),
+              padding: const EdgeInsets.fromLTRB(0, 7 + 9, 0, 6),
+            ),
           ),
           if (_grid)
-            _noteGrid(group.value)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: _noteGrid(group.value),
+            )
           else
             for (final (index, entry) in group.value.indexed) ...[
               if (index > 0) const OneUiDivider(thickness: 1, height: 1),
@@ -183,7 +165,8 @@ class _GalaxyNotesDemoState extends State<GalaxyNotesDemo> {
                 ),
                 standalone: false,
                 minHeight: 85,
-                padding: const EdgeInsetsDirectional.fromSTEB(0, 8, 8, 8),
+                padding: const EdgeInsetsDirectional.fromSTEB(0, 10, 10, 10),
+                borderRadius: BorderRadius.circular(16),
                 leadingGap: 14,
                 leading: _NoteThumbnail(note: entry.value),
                 onTap: () => _edit(entry.key),
@@ -245,7 +228,14 @@ class _NotePaper extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: note.tint,
-        border: Border.all(color: theme.colorScheme.divider, width: .5),
+        border: thumbnail
+            ? Border.all(
+                color: theme.isDark
+                    ? const Color(0xFF69696C)
+                    : const Color(0xFFC9C9CC),
+                width: .5,
+              )
+            : null,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Padding(
@@ -295,49 +285,60 @@ class _NoteSearchState extends State<_NoteSearch> {
     );
     return GalaxyScreen(
       title: '노트 검색',
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: OneUiSearchBar(
-              hintText: '제목 또는 내용 검색',
-              textStyle: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
+      bottom: LayoutBuilder(
+        builder: (context, constraints) {
+          // SearchModeView.updateSearchView, single-pane branch.
+          final width = constraints.maxWidth;
+          final maxWidth = width >= 760
+              ? (width / 2).clamp(0.0, 840.0)
+              : width >= 420
+              ? 380.0
+              : 340.0;
+          return Align(
+            heightFactor: 1,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxWidth),
+                child: OneUiSearchBar(
+                  actionStyle: OneUiSearchActionStyle.notes,
+                  hintText: '제목 또는 내용 검색',
+                  textStyle: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  autofocus: true,
+                  showVoiceIcon: false,
+                  onChanged: (text) =>
+                      setState(() => _query = text.trim().toLowerCase()),
+                ),
               ),
-              autofocus: true,
-              showLeadingIcon: true,
-              showVoiceIcon: false,
-              onChanged: (text) =>
-                  setState(() => _query = text.trim().toLowerCase()),
             ),
-          ),
-          Expanded(
-            child: ListView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-              children: [
-                if (matches.isEmpty)
-                  const GalaxyEmpty(
-                    text: '검색 결과가 없어요.',
-                    style: TextStyle(fontSize: 17),
-                  ),
-                for (final entry in matches)
-                  OneUiListTile(
-                    title: _displayTitle(entry.value),
-                    titleStyle: _noteListTitle,
-                    subtitleStyle: _noteListSummary,
-                    subtitleWidget: Text(
-                      entry.value.text.replaceAll('\n', ' '),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    leading: _NoteThumbnail(note: entry.value),
-                    onTap: () => _open(entry.key),
-                  ),
-              ],
+          );
+        },
+      ),
+      body: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+        children: [
+          if (matches.isEmpty)
+            const GalaxyEmpty(
+              text: '검색 결과가 없어요.',
+              style: TextStyle(fontSize: 17),
             ),
-          ),
+          for (final entry in matches)
+            OneUiListTile(
+              title: _displayTitle(entry.value),
+              titleStyle: _noteListTitle,
+              subtitleStyle: _noteListSummary,
+              subtitleWidget: Text(
+                entry.value.text.replaceAll('\n', ' '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              leading: _NoteThumbnail(note: entry.value),
+              onTap: () => _open(entry.key),
+            ),
         ],
       ),
     );

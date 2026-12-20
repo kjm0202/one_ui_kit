@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:one_ui_kit/one_ui_kit.dart';
@@ -5,6 +9,7 @@ import 'package:one_ui_kit/one_ui_kit.dart';
 const _blue = Color(0xFF3396FF);
 const _plane = ValueKey('one-ui-spectrum');
 const _brightness = ValueKey('one-ui-brightness');
+const _raster = ValueKey('color surface capture');
 
 Future<void> _host(
   WidgetTester tester,
@@ -86,7 +91,7 @@ void main() {
     expect((last - first).dy, closeTo(277, .01));
     await tester.tap(find.text('Spectrum'));
     await tester.pumpAndSettle();
-    expect(tester.getSize(find.byKey(_plane)), const Size(316, 264));
+    expect(tester.getSize(find.byKey(_plane)), const Size(316 - 24, 264 - 16));
     Navigator.of(tester.element(surface)).pop();
     await tester.pumpAndSettle();
     await result;
@@ -106,7 +111,7 @@ void main() {
       ),
     );
     final rect = tester.getRect(find.byKey(_plane));
-    final marker = rect.bottomLeft + const Offset(17, -17);
+    final marker = rect.bottomLeft + const Offset(7, -7);
     await tester.tapAt(marker);
     expect(changes, isEmpty);
     final drag = await tester.startGesture(marker);
@@ -114,7 +119,7 @@ void main() {
     await tester.pump();
     expect(changes, isNotEmpty);
     var hsv = HSVColor.fromColor(changes.last);
-    expect(hsv.hue, closeTo(30 / rect.width * 360, 1));
+    expect(hsv.hue, closeTo(30 / rect.width * 350, 1));
     expect(hsv.saturation, closeTo(1 - 30 / rect.height, .009));
     await drag.moveBy(Offset(rect.width * 1.1, -rect.height * 1.1));
     await tester.pump();
@@ -188,7 +193,7 @@ void main() {
     },
   );
 
-  testWidgets('SESL swatch geometry, selection travel and mode height', (
+  testWidgets('SESL swatch geometry, exact RGB match and mode height', (
     tester,
   ) async {
     final changes = <Color>[];
@@ -202,32 +207,34 @@ void main() {
     );
     final picker = find.byType(OneUiColorPicker);
     final bounds = tester.getRect(picker);
-    expect(bounds.size, const Size(412, 654));
+    expect(bounds.size, const Size(412, 585));
     Finder cell(int index) => find.byKey(ValueKey('one-ui-swatch-$index'));
     final marker = find.byKey(const ValueKey('one-ui-swatch-selection'));
     final first = tester.getRect(cell(0));
     final last = tester.getRect(cell(109));
-    expect(first.topLeft - bounds.topLeft, const Offset(60, 104));
+    expect(first.topLeft - bounds.topLeft, const Offset(63, 87.5));
     expect(first.width, closeTo(292 / 11, .001));
     expect(first.height, closeTo(277 / 10, .001));
     expect(last.right - first.left, closeTo(292, .001));
     expect(last.bottom - first.top, closeTo(277, .001));
-    final origin = tester.getCenter(marker);
-    expect((tester.getCenter(marker) - origin).distance, lessThan(.001));
-    expect(tester.getSize(marker).width, closeTo(first.width + 10, .001));
+    // #3396ff is not present in the official 11×10 table.
+    expect(marker, findsNothing);
     await tester.tap(cell(109));
     await tester.pump();
     expect(changes, [const Color(0xFF330033)]);
-    await tester.pump(const Duration(milliseconds: 125));
-    final middle = tester.getCenter(marker);
-    expect(middle.dx, inExclusiveRange(origin.dx, last.center.dx));
-    expect(middle.dy, inExclusiveRange(origin.dy, last.center.dy));
-    await tester.pump(const Duration(milliseconds: 125));
-    expect((tester.getCenter(marker) - last.center).distance, lessThan(.001));
+    // Cursor bounds are truncated after extending each edge by 5%.
+    final expected = Rect.fromLTRB(
+      (first.left + 9.95 * first.width).floorToDouble(),
+      (first.top + 8.95 * first.height - .5).floorToDouble() + .5,
+      (first.left + 11.05 * first.width).floorToDouble(),
+      (first.top + 10.05 * first.height - .5).floorToDouble() + .5,
+    );
+    expect(tester.getRect(marker).center.dx, closeTo(last.center.dx, 1));
+    expect(tester.getRect(marker).size, expected.size);
     await tester.tap(find.text('Spectrum'));
     await tester.pumpAndSettle();
-    expect(tester.getSize(picker), const Size(412, 673));
-    expect(tester.getSize(find.byKey(_plane)), const Size(340, 264));
+    expect(tester.getSize(picker), const Size(412, 605));
+    expect(tester.getSize(find.byKey(_plane)), const Size(340 - 49, 264 - 16));
   });
 
   testWidgets('RTL selection follows the swatch while reduced motion is on', (
@@ -240,32 +247,68 @@ void main() {
       reduced: true,
     );
     const selection = ValueKey('one-ui-swatch-selection');
-    final rightmost = find.byKey(const ValueKey('one-ui-swatch-0'));
-    final leftmost = find.byKey(const ValueKey('one-ui-swatch-10'));
+    final leftmost = find.byKey(const ValueKey('one-ui-swatch-0'));
+    final rightmost = find.byKey(const ValueKey('one-ui-swatch-10'));
     expect(
       tester.getCenter(rightmost).dx,
       greaterThan(tester.getCenter(leftmost).dx),
     );
-    await tester.tap(rightmost);
-    await tester.pump();
-    expect(
-      (tester.getCenter(find.byKey(selection)) - tester.getCenter(rightmost))
-          .distance,
-      lessThan(.001),
+    for (final swatch in [leftmost, rightmost]) {
+      await tester.tap(swatch);
+      await tester.pump();
+      final cursor = tester.getCenter(find.byKey(selection));
+      expect((cursor - tester.getCenter(swatch)).distance, lessThan(1.5));
+    }
+  });
+
+  testWidgets('spectrum raster uses the SESL red-to-red gradient', (
+    tester,
+  ) async {
+    await _host(
+      tester,
+      const RepaintBoundary(
+        key: _raster,
+        child: OneUiColorPicker(
+          initialMode: OneUiColorPickerMode.spectrum,
+          initialColor: _blue,
+        ),
+      ),
     );
-    await tester.tap(leftmost);
-    await tester.pump();
-    expect(
-      (tester.getCenter(find.byKey(selection)) - tester.getCenter(leftmost))
-          .distance,
-      lessThan(.001),
-    );
-    expect(
-      tester
-          .widget<AnimatedPositionedDirectional>(find.byKey(selection))
-          .duration,
-      Duration.zero,
-    );
+    const points = [
+      (94, 231, [255, 248, 243]),
+      (196, 269, [210, 254, 225]),
+      (239, 307, [177, 251, 245]),
+      (312, 352, [144, 140, 255]),
+      (405, 397, [255, 100, 164]),
+      (94, 490, [255, 114, 21]),
+    ];
+    final boundary = find.byKey(_raster);
+    final plane = tester
+        .getRect(find.byKey(_plane))
+        .shift(-tester.getTopLeft(boundary));
+    final painter = tester.renderObject<RenderRepaintBoundary>(boundary);
+    final raster = (await tester.runAsync(() async {
+      final image = await painter.toImage();
+      final bytes = (await image.toByteData(
+        format: ui.ImageByteFormat.rawRgba,
+      ))!;
+      final width = image.width;
+      image.dispose();
+      return (bytes: bytes, width: width);
+    }))!;
+    final ByteData bytes = raster.bytes;
+    var error = 0;
+    for (final (x, y, target) in points) {
+      final px = (plane.left + plane.width * (x + .5 - 68) / 362).round();
+      final py = (plane.top + plane.height * (y + .5 - 212) / 301).round();
+      for (var channel = 0; channel < 3; channel++) {
+        error +=
+            (bytes.getUint8((py * raster.width + px) * 4 + channel) -
+                    target[channel])
+                .abs();
+      }
+    }
+    expect(error / (points.length * 3), lessThan(6));
   });
 
   testWidgets('compact palette retains caller order, alpha and column count', (

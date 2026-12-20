@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -5,7 +7,7 @@ import '../foundation/foundation.dart';
 
 /// Arrangement of the actions at the bottom of a [OneUiDialog].
 enum OneUiDialogActionsAxis {
-  /// Places actions side by side, in reading order.
+  /// Places actions side by side in reading order when they fit.
   horizontal,
 
   /// Stacks full-width actions from top to bottom.
@@ -52,32 +54,92 @@ TextStyle dialogHeading(OneUiThemeData theme) =>
     dialogText(theme.textTheme.subheadingEmphasised)
         .copyWith(fontSize: 17, height: 23 / 17);
 
+// Settings sesl_alert_dialog and sesl_alert_dialog_button_bar. Resolve
+// qualifiers against the whole window before SafeArea and keyboard insets.
+class AlertSpacing {
+  const AlertSpacing({
+    this.inset = 10,
+    this.top = 24,
+    this.titleBottom = 12,
+    this.messageBottom = 16,
+    this.actionsBottom = 20,
+  });
+
+  factory AlertSpacing.forWindow(Size size) {
+    final width = size.width.round();
+    final height = size.height.round();
+    if (size.width > size.height) {
+      // sw412dp-land outranks w1920dp-land.
+      if (height >= 412) {
+        return const AlertSpacing(titleBottom: 4, messageBottom: 26);
+      }
+      if (width >= 1920) {
+        return const AlertSpacing(titleBottom: 18, messageBottom: 24);
+      }
+      return const AlertSpacing(
+        top: 12,
+        titleBottom: 6,
+        messageBottom: 8,
+        actionsBottom: 8,
+      );
+    }
+    // Adjacent w+1 and h+1 overrides restore the regular portrait values.
+    // w352dp-h307dp-port cannot occur with a portrait Flutter window.
+    if ((width == 361 && height == 399) || (width == 399 && height == 441)) {
+      return AlertSpacing(
+        inset: width == 361 ? 16 : 10,
+        top: 12,
+        titleBottom: 6,
+        actionsBottom: 8,
+      );
+    }
+    return const AlertSpacing();
+  }
+
+  final double inset;
+  final double top;
+  final double titleBottom;
+  final double messageBottom;
+  final double actionsBottom;
+}
+
 class DialogActions extends StatelessWidget {
   const DialogActions({
     super.key,
     required this.actions,
     this.axis = OneUiDialogActionsAxis.horizontal,
     this.horizontalMinHeight = 36,
-    this.dividerAlpha = 1,
+    this.sesl = true,
   });
 
   final List<OneUiDialogAction> actions;
   final OneUiDialogActionsAxis axis;
   final double horizontalMinHeight;
-  final double dividerAlpha;
+  final bool sesl;
+
+  // ButtonBarLayout reads sesl_dialog_button_bar_margin_bottom separately
+  // from the padding below the entire group.
+  Widget _stack(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final compactLand =
+        size.width > size.height &&
+        size.height.round() < 412 &&
+        size.width.round() < 1920;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, action) in actions.indexed) ...[
+          if (i > 0) SizedBox(height: compactLand ? 8 : 16),
+          _DialogActionButton(action: action, minHeight: horizontalMinHeight),
+        ],
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     if (axis == OneUiDialogActionsAxis.vertical) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (i, action) in actions.indexed) ...[
-            if (i > 0) const SizedBox(height: 16),
-            _DialogActionButton(action: action),
-          ],
-        ],
-      );
+      return _stack(context);
     }
     if (actions.length == 1) {
       return _DialogActionButton(
@@ -92,7 +154,7 @@ class DialogActions extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         // Galaxy buttons share the space left over after measuring their labels.
-        // Fall back to equal, wrapping slots when the labels cannot fit.
+        // The initial wrap_content pass includes button minimums and padding.
         final available = constraints.maxWidth - (actions.length - 1);
         final painter = TextPainter(
           textDirection: Directionality.of(context),
@@ -105,11 +167,18 @@ class DialogActions extends StatelessWidget {
         final widths = actions.map((action) {
           painter.text = TextSpan(text: action.label, style: style);
           painter.layout();
-          return painter.width;
+          if (!sesl) return painter.width;
+          return math.max(
+            42.0,
+            painter.width + (actions.length == 3 ? 30 : 24),
+          );
         }).toList();
         painter.dispose();
         final space =
             (available - widths.reduce((a, b) => a + b)) / actions.length;
+        // ButtonBarLayout.onMeasure handles MEASURED_STATE_TOO_SMALL by
+        // stacking the visible buttons and hiding the separators.
+        if (sesl && actions.length <= 3 && space < 0) return _stack(context);
         return Row(
           children: [
             for (final (i, action) in actions.indexed) ...[
@@ -118,11 +187,11 @@ class DialogActions extends StatelessWidget {
                   width: 1,
                   height: 16,
                   child: ColoredBox(
-                    color: dividerColor.withValues(alpha: dividerAlpha),
+                    color: dividerColor.withValues(alpha: sesl ? .23 : 1),
                   ),
                 ),
               SizedBox(
-                width: space >= (actions.length == 3 ? 30 : 24)
+                width: space >= (sesl ? 0 : (actions.length == 3 ? 30 : 24))
                     ? widths[i] + space
                     : (available / actions.length).clamp(0.0, double.infinity),
                 child: _DialogActionButton(

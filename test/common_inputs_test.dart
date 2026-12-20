@@ -186,7 +186,7 @@ void main() {
     final slider = find.byType(OneUiRangeSlider);
     final bounds = tester.getRect(slider);
     await tester.dragFrom(
-      Offset(bounds.left + 12 + (bounds.width - 24) * .3, bounds.center.dy),
+      Offset(bounds.left + 21 + (bounds.width - 42) * .3, bounds.center.dy),
       const Offset(220, 0),
     );
     await tester.pumpAndSettle();
@@ -195,7 +195,7 @@ void main() {
     expect(ended.last, values);
 
     await tester.dragFrom(
-      Offset(bounds.left + 12 + (bounds.width - 24) * .7, bounds.center.dy),
+      Offset(bounds.left + 21 + (bounds.width - 42) * .7, bounds.center.dy),
       const Offset(55, 0),
     );
     await tester.pumpAndSettle();

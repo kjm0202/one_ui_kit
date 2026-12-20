@@ -141,9 +141,50 @@ final _roundedHeart = Path()
   ..lineTo(-41, 5)
   ..cubicTo(-65, -23, -25, -60, 0, -30);
 
-class _HealthPainter extends CustomPainter {
-  const _HealthPainter(this.art);
+// Bounds of the image layer in the favorites tile, independent of card width.
+// Each SeslRecoilDrawable bitmap here has autoMirrored=true. The energy
+// ImageView uses end gravity but does not mirror home_m_energy_score.
+class _FavoriteArtwork extends StatelessWidget {
+  const _FavoriteArtwork(this.art);
+
   final _HealthArt art;
+
+  @override
+  Widget build(BuildContext context) {
+    final frame = switch (art) {
+      _HealthArt.energy => const Size(94, 90),
+      _HealthArt.food => const Size(62, 80),
+      _HealthArt.cycle => const Size(80, 90),
+      _HealthArt.records => const Size(68, 92),
+      _HealthArt.hearing => const Size(112, 96),
+      _HealthArt.training => const Size(92, 130),
+      _ => null,
+    };
+    if (frame == null) return CustomPaint(painter: _HealthPainter(art));
+    final layer = SizedBox.fromSize(
+      size: frame,
+      child: ClipRect(
+        child: CustomPaint(painter: _HealthPainter(art, tileLayer: true)),
+      ),
+    );
+    Widget image =
+        art != _HealthArt.energy &&
+            Directionality.of(context) == TextDirection.rtl
+        ? Transform.flip(flipX: true, child: layer)
+        : layer;
+    // bj (food) applies alpha to its view and f3t (records) to the drawable.
+    // _DashboardTile already composites the corresponding base color at 80%.
+    if (art == _HealthArt.food || art == _HealthArt.records) {
+      image = Opacity(opacity: .8, child: image);
+    }
+    return Align(alignment: AlignmentDirectional.topEnd, child: image);
+  }
+}
+
+class _HealthPainter extends CustomPainter {
+  const _HealthPainter(this.art, {this.tileLayer = false});
+  final _HealthArt art;
+  final bool tileLayer;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -181,9 +222,13 @@ class _HealthPainter extends CustomPainter {
 
     final wide = size.width > 220;
     canvas.save();
-    if (size.width == 60) canvas.translate(14, 2);
-    canvas.translate((size.width - 96).clamp(0, double.infinity), 0);
-    if (size.width < 96) canvas.scale(size.width / 96);
+    if (tileLayer) {
+      canvas.translate(size.width - 96, 0);
+    } else {
+      if (size.width == 60) canvas.translate(14, 2);
+      canvas.translate((size.width - 96).clamp(0, double.infinity), 0);
+      if (size.width < 96) canvas.scale(size.width / 96);
+    }
     switch (art) {
       case _HealthArt.digestion:
         for (final (x, y) in const [(13.0, 61.0), (81.0, 23.0), (83.0, 75.0)]) {
@@ -660,7 +705,8 @@ class _HealthPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_HealthPainter oldDelegate) => art != oldDelegate.art;
+  bool shouldRepaint(_HealthPainter oldDelegate) =>
+      art != oldDelegate.art || tileLayer != oldDelegate.tileLayer;
 }
 
 // Deterministic grain keeps small highlights in place while scrolling.

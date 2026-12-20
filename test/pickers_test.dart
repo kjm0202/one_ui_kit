@@ -108,13 +108,16 @@ void main() {
                 of: text,
                 matching: find.byType(OneUiTappable),
               );
-              expect(tester.getSize(target).height, greaterThanOrEqualTo(44));
+              expect(
+                tester.getSize(target).height,
+                greaterThanOrEqualTo(color ? 36 : 44),
+              );
             }
             expect(
               find.byWidgetPredicate(
                 (w) => w is SizedBox && w.width == 1 && w.height == 16,
               ),
-              findsOneWidget,
+              color && scale == 2 ? findsNothing : findsOneWidget,
             );
             expect(tester.takeException(), isNull);
           }
@@ -141,16 +144,16 @@ void main() {
       expect(halves, findsNWidgets(2));
       final size = tester.getSize(preview);
       expect(size.width, greaterThan(40));
-      expect(size.height, 40);
-      expect(tester.getSize(halves.first).width, closeTo(size.width / 2, .01));
-      expect(tester.getSize(halves.last).width, closeTo(size.width / 2, .01));
+      expect(size.height, 36);
+      expect(tester.getSize(halves.first).width, 28);
+      expect(tester.getSize(halves.last).width, 28);
       for (final half in [halves.first, halves.last]) {
         expect(tester.getSize(half).width, greaterThan(0));
-        expect(tester.getSize(half).height, 40);
+        expect(tester.getSize(half).height, 36);
       }
       expect(
         tester.getRect(halves.first).right,
-        closeTo(tester.getRect(halves.last).left, .01),
+        closeTo(tester.getRect(halves.last).left + 1, .01),
       );
       expect(tester.widget<ColoredBox>(halves.first).color, _blue);
       expect(tester.widget<ColoredBox>(halves.last).color, _blue);
@@ -165,7 +168,7 @@ void main() {
       expect(tester.getSize(preview).width, greaterThan(40));
       for (final half in [halves.first, halves.last]) {
         expect(tester.getSize(half).width, greaterThan(0));
-        expect(tester.getSize(half).height, 40);
+        expect(tester.getSize(half).height, 36);
       }
       expect(tester.widget<ColoredBox>(halves.first).color, _blue);
       expect(tester.widget<ColoredBox>(halves.last).color, _green);

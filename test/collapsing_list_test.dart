@@ -36,6 +36,95 @@ Widget _app({
 
 void main() {
   const travel = 568 / 3;
+  for (final rtl in [false, true]) {
+    testWidgets('Settings back target, glass and recoil at 3x (rtl=$rtl)', (
+      t,
+    ) async {
+      _phone(t);
+      t.view.viewPadding = const FakeViewPadding(top: 103);
+      addTearDown(t.view.resetViewPadding);
+      final nav = GlobalKey<NavigatorState>();
+      await t.pumpWidget(
+        OneUiApp(
+          navigatorKey: nav,
+          themeMode: rtl ? OneUiThemeMode.dark : OneUiThemeMode.light,
+          home: const SizedBox.shrink(),
+        ),
+      );
+      nav.currentState!.push<void>(
+        PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => Directionality(
+            textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+            child: OneUiScaffold(
+              body: OneUiCollapsingList(
+                title: 'Display',
+                showBack: true,
+                adaptiveHeader: true,
+                startCollapsed: true,
+                children: const [SizedBox(height: 1600)],
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final button = find.byType(OneUiTappable);
+      final icon = find.descendant(
+        of: button,
+        matching: find.byType(OneUiIcon),
+      );
+      final position = t
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position;
+      // nat_disp.xml ImageButton [0,115][180,295]. Toolbar.onMeasure
+      // sets pivotX to (width + paddingLeft - paddingRight) / 2.
+      void check(Finder finder, double left, double top, double size) {
+        final rect = t.getRect(finder);
+        expect(rect.left * 3, closeTo(rtl ? 1080 - left - size : left, .01));
+        expect(rect.top * 3, closeTo(top, .01));
+        expect(rect.width * 3, closeTo(size, .01));
+        expect(rect.height * 3, closeTo(size, .01));
+      }
+
+      check(button, 0, 115, 180);
+      check(icon, 72, 169, 72);
+      position.jumpTo(0);
+      await t.pumpAndSettle();
+      check(button, 0, 683, 180);
+      check(icon, 72, 737, 72);
+      position.jumpTo(travel + 32);
+      await t.pumpAndSettle();
+      check(button, 0, 115, 180);
+      check(find.byType(OneUiBlurSurface), 36, 133, 144);
+      final edge = Offset(rtl ? 359 : 1, 40);
+      final gesture = await t.startGesture(edge);
+      await t.pump(const Duration(milliseconds: 150));
+      await t.pump(const Duration(milliseconds: 110));
+      final ink = find.descendant(
+        of: button,
+        matching: find.byType(AnimatedContainer),
+      );
+      final decoration =
+          t.widget<AnimatedContainer>(ink).decoration! as ShapeDecoration;
+      expect(decoration.shape, isA<CircleBorder>());
+      expect(
+        decoration.color,
+        rtl ? const Color(0x33ffffff) : const Color(0x1a000000),
+      );
+      final box = t.renderObject<RenderBox>(ink);
+      expect(box.size, const Size.square(48));
+      final center = box.localToGlobal(box.size.center(Offset.zero));
+      expect(center.dx * 3, closeTo(rtl ? 972 : 108, .01));
+      expect(center.dy * 3, closeTo(205, .01));
+      expect(
+        center.dx - box.localToGlobal(Offset.zero).dx,
+        closeTo(.96 * 24, .01),
+      );
+      await gesture.up();
+      await t.pumpAndSettle();
+      expect(nav.currentState!.canPop(), isFalse);
+    });
+  }
   testWidgets('toolbar tabs remain interactive after the header collapses', (
     tester,
   ) async {

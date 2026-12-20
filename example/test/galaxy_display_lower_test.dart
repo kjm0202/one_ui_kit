@@ -143,13 +143,18 @@ void main() {
         ('메시지', 'messages'),
         ('시계', 'clock'),
       ]) {
-        expect(
-          find.descendant(
-            of: find.widgetWithText(OneUiListTile, title),
-            matching: find.image(AssetImage('assets/app_icons/$slug.png')),
-          ),
-          findsOneWidget,
+        final row = find.widgetWithText(OneUiListTile, title);
+        final image = find.descendant(
+          of: row,
+          matching: find.image(AssetImage('assets/app_icons/$slug.png')),
         );
+        expect(tester.getSize(image), const Size.square(28));
+        expect(tester.getRect(image).left - tester.getRect(row).left, 18);
+        expect(
+          tester.getRect(find.text(title)).left - tester.getRect(row).left,
+          62,
+        );
+        expect(tester.getSize(row).height, 68);
       }
       expect(selectionStyle('자동').fontSize, 13);
       expect(selectionStyle('자동').fontWeight, FontWeight.w400);

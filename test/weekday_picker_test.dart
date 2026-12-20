@@ -112,6 +112,11 @@ void main() {
           expect(style(label).fontWeight, FontWeight.w400);
         }
         expect(style('수').color, selectedInk);
+        final circle = tester.widget<DecoratedBox>(_circle(DateTime.wednesday));
+        expect(
+          (circle.decoration as BoxDecoration).color,
+          Color(theme.isDark && !highContrast ? 0xFF8587FE : 0xFF6060E6),
+        );
         if (theme.isDark) {
           expect(style('일').color, const Color(0xFFFC6C65));
           expect(style('토').color, const Color(0xFF3AB0FF));
@@ -167,7 +172,7 @@ void main() {
   );
 
   testWidgets(
-    'selection grows in place, clears immediately, and can be interrupted',
+    'AlarmRepeatButton uses 300/200ms and supports interrupted selection',
     (tester) async {
       var days = <int>{DateTime.sunday};
       final updates = <Set<int>>[];
@@ -191,7 +196,9 @@ void main() {
       await tester.pump();
       expect(updates.single, {DateTime.sunday, day});
       expect(tester.getRect(_circle(day)).width, 0);
-      for (final (elapsed, scale) in [(50, .14), (100, .44), (150, .71)]) {
+      const path = Cubic(.33, 0, .4, 1);
+      for (final elapsed in [50, 100, 150, 200, 250, 300]) {
+        final scale = path.transform(elapsed / 300);
         await tester.pump(const Duration(milliseconds: 50));
         final mark = tester.getRect(_circle(day));
         expect(mark.width / 30, closeTo(scale, .015), reason: '$elapsed ms');
@@ -200,6 +207,12 @@ void main() {
       await tester.tap(_day(day));
       await tester.pump();
       expect(updates.last, {DateTime.sunday});
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        tester.getRect(_circle(day)).width,
+        closeTo(30 * (1 - path.transform(.5)), .01),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
       expect(tester.getRect(_circle(day)).width, 0);
 
       await tester.tap(_day(day));

@@ -8,6 +8,8 @@ import '../foundation/one_ui_spacing.dart';
 import '../foundation/one_ui_tappable.dart';
 import '../foundation/one_ui_theme.dart';
 import '../foundation/one_ui_typography.dart';
+import '../icons/one_ui_icon.dart';
+import 'one_ui_app_icon.dart';
 import 'one_ui_card.dart';
 import 'one_ui_card_group.dart';
 import 'one_ui_divider.dart';
@@ -41,6 +43,7 @@ class OneUiListTile extends StatelessWidget {
     this.borderRadius,
     this.semanticsLabel,
   }) : _settings = false,
+       _defaultSettingsPadding = false,
        assert(title != null || titleWidget != null),
        assert(minHeight >= 0),
        assert(subtitleGap >= 0 && subtitleGap < double.infinity),
@@ -75,6 +78,7 @@ class OneUiListTile extends StatelessWidget {
     this.borderRadius,
     this.semanticsLabel,
   }) : _settings = true,
+       _defaultSettingsPadding = padding == null,
        titleWidget = null,
        padding =
            padding ??
@@ -94,12 +98,13 @@ class OneUiListTile extends StatelessWidget {
            minHeight ??
            (subtitle == null && subtitleWidget == null ? 51 : 193 / 3),
        assert(subtitleGap >= 0 && subtitleGap < double.infinity),
-       leadingGap = 10,
+       leadingGap = 16,
        trailingGap = trailingGap ?? (showVerticalDivider ? 4 : OneUiSpacing.sm),
        assert(minHeight == null || minHeight >= 0),
        assert(trailingGap == null || trailingGap >= 0);
 
   final bool _settings;
+  final bool _defaultSettingsPadding;
 
   /// Primary text of the row.
   final String? title;
@@ -157,7 +162,8 @@ class OneUiListTile extends StatelessWidget {
   /// Space between the title and its supporting text when both are present.
   final double subtitleGap;
 
-  /// Space between [leading] and the title area.
+  /// Space between [leading] and the title area. Settings uses 9 dp below
+  /// 251 dp window width, with a minimum of 44 dp for the entire icon frame.
   final double leadingGap;
 
   /// Space before the trailing region and around its divider, if shown.
@@ -292,6 +298,13 @@ class OneUiListTile extends StatelessWidget {
         ],
       ],
     );
+    // The native cap belongs to PreferenceImageView. Arbitrary leading
+    // controls retain their requested tap area.
+    final constrainIcon =
+        leading is Icon ||
+        leading is OneUiIcon ||
+        leading is Image ||
+        leading is OneUiAppIcon && (leading as OneUiAppIcon).onTap == null;
     final leadingContent = leading == null
         ? null
         : IconTheme.merge(
@@ -331,10 +344,35 @@ class OneUiListTile extends StatelessWidget {
           )
         : const OneUiVerticalDivider(height: 24);
 
+    final narrow = _settings && MediaQuery.sizeOf(context).width < 251;
+    final insets = narrow && _defaultSettingsPadding
+        ? padding.subtract(const EdgeInsetsDirectional.only(start: 6, end: 6))
+        : padding;
+    final gap = narrow ? 9.0 : leadingGap;
     final primaryChildren = <Widget>[
       if (leadingContent != null) ...[
-        leadingContent,
-        SizedBox(width: leadingGap),
+        // sesl_preference centers the image in the unpadded part of a
+        // wrap-content frame. A 34 dp icon may grow the frame past 44 dp.
+        if (_settings)
+          ConstrainedBox(
+            constraints: BoxConstraints(minWidth: 44 - gap),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: constrainIcon
+                  ? ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxHeight: 34,
+                        maxWidth: 34,
+                      ),
+                      child: leadingContent,
+                    )
+                  : leadingContent,
+            ),
+          )
+        else
+          leadingContent,
+        SizedBox(width: gap),
       ],
       Expanded(child: text),
     ];
@@ -342,7 +380,7 @@ class OneUiListTile extends StatelessWidget {
     Widget row;
     if (splitAction) {
       final direction = Directionality.of(context);
-      final resolvedPadding = padding.resolve(direction);
+      final resolvedPadding = insets.resolve(direction);
       final start = direction == TextDirection.ltr
           ? resolvedPadding.left
           : resolvedPadding.right;
@@ -388,7 +426,7 @@ class OneUiListTile extends StatelessWidget {
         ConstrainedBox(
           constraints: BoxConstraints(minHeight: minHeight),
           child: Padding(
-            padding: padding,
+            padding: insets,
             child: Row(
               children: [
                 ...primaryChildren,

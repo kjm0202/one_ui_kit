@@ -191,11 +191,24 @@ void main() {
       );
     });
 
+    test('kit playback discs use transparent play and pause cutouts', () {
+      final play = OneUiIcons.playFilled.parsedPaths.single;
+      final pause = OneUiIcons.pauseFilled.parsedPaths.single;
+      for (final disc in [play, pause]) {
+        expect(disc.contains(const Offset(12, 4)), isTrue);
+        expect(disc.contains(const Offset(1, 1)), isFalse);
+      }
+      expect(play.contains(const Offset(12, 12)), isFalse);
+      expect(pause.contains(const Offset(12, 12)), isTrue);
+      expect(pause.contains(const Offset(10, 12)), isFalse);
+      expect(pause.contains(const Offset(14, 12)), isFalse);
+    });
+
     test(
-      'all 173 icons have finite, nonempty geometry within their viewboxes',
+      'all 174 icons have finite, nonempty geometry within their viewboxes',
       () {
-        expect(OneUiIcons.all, hasLength(173));
-        expect(OneUiIcons.all.map((icon) => icon.name).toSet(), hasLength(173));
+        expect(OneUiIcons.all, hasLength(174));
+        expect(OneUiIcons.all.map((icon) => icon.name).toSet(), hasLength(174));
         for (final icon in OneUiIcons.all) {
           expect(icon.paths, isNotEmpty, reason: icon.name);
           final parsed = icon.parsedPaths;
@@ -517,7 +530,7 @@ void main() {
       );
       expect(tester.getSize(find.byType(OneUiBadge)), const Size.square(6));
       final image = await _pixels(tester);
-      expect(_pixel(image, 3, 3), const Color(0xFFF55429));
+      expect(_pixel(image, 3, 3), const Color(0xFFE65B17));
       expect(find.semantics.byLabel('New item'), findsOneWidget);
       semantics.dispose();
     });

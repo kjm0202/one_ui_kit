@@ -14,7 +14,7 @@ class OneUiBadge extends StatelessWidget {
     this.count,
     this.maxCount = 99,
     this.label,
-    this.backgroundColor = const Color(0xFFF55429),
+    this.backgroundColor = OneUiColors.badgeBackground,
     this.dotSize = 6,
     this.offset = Offset.zero,
     this.isVisible = true,

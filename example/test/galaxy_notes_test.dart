@@ -35,7 +35,7 @@ void main() {
     tester,
   ) async {
     await _launch(tester, scale: 1.65);
-    await _tap(tester, find.byType(OneUiFloatingActionButton));
+    await _tap(tester, find.bySemanticsLabel('노트 작성'));
     final title = find.byType(EditableText).first;
     EditableText field() => tester.widget<EditableText>(title);
     expect(tester.widget<Text>(find.text('제목')).style!.fontSize, 28);
@@ -85,7 +85,7 @@ void main() {
     'a note opens as an editable page and survives reading, color and keyboard changes',
     (tester) async {
       await _launch(tester, scale: 1.65);
-      await _tap(tester, find.byType(OneUiFloatingActionButton));
+      await _tap(tester, find.bySemanticsLabel('노트 작성'));
       final fields = find.byType(EditableText);
       expect(fields, findsNWidgets(2));
       expect(
@@ -173,6 +173,12 @@ void main() {
       await _launch(tester);
       await _tap(tester, _action('노트 검색'));
       final query = find.byType(EditableText);
+      final bar = find.byType(OneUiSearchBar);
+      expect(
+        tester.widget<OneUiSearchBar>(bar).actionStyle,
+        OneUiSearchActionStyle.notes,
+      );
+      expect(tester.getRect(bar), const Rect.fromLTWH(10, 718, 340, 52));
       await tester.enterText(query, ' 우유 ');
       await tester.pumpAndSettle();
       expect(find.text('주말 장보기'), findsOneWidget);

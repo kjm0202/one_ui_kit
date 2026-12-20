@@ -67,6 +67,16 @@ class GalaxyPhoneDemo extends StatefulWidget {
 }
 
 class _GalaxyPhoneDemoState extends State<GalaxyPhoneDemo> {
+  // dialpad_button_single_normal/dialButtonImage uses fitCenter at 44dp.
+  static const _callIcon = OneUiIconData(
+    name: 'phone_keypad_ic_call',
+    viewBoxWidth: 40,
+    viewBoxHeight: 40,
+    paths: [
+      'M12.9173,6.5871L16.185,11.9951L16.185,11.9951C16.5284,12.5634 16.5279,13.2531 16.1837,13.7668L14.2727,16.0899C13.9018,16.6439 13.9331,17.3973 14.3507,17.9812C15.2239,19.1964 16.4087,20.5842 17.9052,22.1446C19.4684,23.6394 20.8581,24.8223 22.075,25.6941C22.6597,26.1111 23.4143,26.1424 23.9691,25.772L26.2956,23.8638C26.8101,23.5202 27.5008,23.5197 28.0699,23.8625L33.3736,27.0572C34.2442,27.5826 34.7238,28.5714 34.5974,29.5804C34.4779,30.529 34.0662,31.4344 33.362,32.2965C31.6343,34.412 27.9966,34.8109 25.2391,33.4854C23.9817,32.8366 23.1453,32.3871 22.7299,32.1368C20.0177,30.5026 16.916,28.0223 14.4411,25.533C11.9726,23.0746 9.5198,20.0101 7.8985,17.3273C7.6478,16.9125 7.1976,16.0773 6.548,14.8218C5.2204,12.0683 5.5042,8.6974 7.7385,6.7108C8.5939,5.9503 9.462,5.5048 10.3428,5.3745L10.3427,5.3737C11.367,5.2233 12.3816,5.7013 12.9178,6.5868Z',
+    ],
+  );
+
   late final _session = widget.session ?? GalaxyPhoneSession();
   late int _tab = _session._startOnKeypad ? 0 : _session._lastTab;
   final _contactSearch = TextEditingController();
@@ -312,7 +322,7 @@ class _GalaxyPhoneDemoState extends State<GalaxyPhoneDemo> {
                             dimension: 65,
                             child: Center(
                               child: OneUiIcon(
-                                OneUiIcons.call,
+                                _callIcon,
                                 color: Color(0xFFFCFCFF),
                                 size: 44,
                               ),
@@ -346,6 +356,7 @@ class _GalaxyPhoneDemoState extends State<GalaxyPhoneDemo> {
   }
 
   Widget _recents() => OneUiCollapsingList(
+    adaptiveHeader: true,
     title: '전화',
     subtitle: _missedOnly ? '부재중 전화' : '부재중 전화 1통',
     bottomPadding: 88,
@@ -828,11 +839,7 @@ class _GalaxyContactsDemoState extends State<GalaxyContactsDemo> {
           minHeight: 53,
           padding: _contactRowPadding,
           leadingGap: _contactPhotoGap,
-          leading: const _ContactAvatar(
-            size: _contactPhotoSize,
-            accent: Color(0xFFB47719),
-            icon: OneUiIcons.star,
-          ),
+          leading: const _ContactShortcut(favorite: true),
           onTap: _addFavorite,
         ),
       ],
@@ -850,11 +857,7 @@ class _GalaxyContactsDemoState extends State<GalaxyContactsDemo> {
         minHeight: 53,
         padding: _contactRowPadding,
         leadingGap: _contactPhotoGap,
-        leading: _ContactAvatar(
-          size: _contactPhotoSize,
-          accent: OneUiTheme.of(context).colorScheme.onSurfaceVariant,
-          icon: OneUiIcons.group,
-        ),
+        leading: const _ContactShortcut(favorite: false),
         onTap: _groups,
       ),
       for (final section in sections.entries) ...[
@@ -878,6 +881,7 @@ class _GalaxyContactsDemoState extends State<GalaxyContactsDemo> {
         index: input == null ? 0 : 1,
         children: [
           OneUiCollapsingList(
+            adaptiveHeader: true,
             title: '전화',
             subtitle: _phoneStorageOnly
                 ? '휴대전화'
@@ -921,64 +925,69 @@ class _FavoriteContactCard extends StatelessWidget {
     return OneUiTappable(
       onTap: onTap,
       borderRadius: BorderRadius.circular(15),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(15),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color.lerp(
+      child: PhysicalModel(
+        elevation: 4,
+        color: contact.accent,
+        borderRadius: BorderRadius.circular(15),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(15),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.lerp(
+                  contact.accent,
+                  theme.colorScheme.containerBackground,
+                  .28,
+                )!,
                 contact.accent,
-                theme.colorScheme.containerBackground,
-                .28,
-              )!,
-              contact.accent,
-            ],
+              ],
+            ),
           ),
-        ),
-        // favorite_card_list_item.xml: H,1:1.18, top guideline .1269,
-        // photo height .476, bottom guideline .936. The width includes 8 dp
-        // horizontal padding on both sides.
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final height = (constraints.maxWidth + 16) * 1.18;
-            return SizedBox(
-              height: height,
-              child: Column(
-                children: [
-                  SizedBox(height: height * .1269),
-                  _ContactAvatar(
-                    accent: contact.accent,
-                    initial: contact.name.characters.first,
-                    initialSize: 28,
-                    size: height * .476,
-                  ),
-                  Expanded(
-                    child: Center(
-                      child: Text(
-                        contact.name,
-                        style: OneUiTheme.withDeviceContrast(
-                          context,
-                          theme.textTheme.labelMedium.copyWith(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFFFFFFFF),
+          // favorite_card_list_item.xml: H,1:1.18, top guideline .1269,
+          // photo height .476, bottom guideline .936. The width includes 8 dp
+          // horizontal padding on both sides.
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final height = (constraints.maxWidth + 16) * 1.18;
+              return SizedBox(
+                height: height,
+                child: Column(
+                  children: [
+                    SizedBox(height: height * .1269),
+                    _ContactAvatar(
+                      accent: contact.accent,
+                      initial: contact.name.characters.first,
+                      initialSize: 28,
+                      size: height * .476,
+                    ),
+                    Expanded(
+                      child: Center(
+                        child: Text(
+                          contact.name,
+                          style: OneUiTheme.withDeviceContrast(
+                            context,
+                            theme.textTheme.labelMedium.copyWith(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: const Color(0xFFFFFFFF),
+                            ),
+                            text: contact.name,
                           ),
-                          text: contact.name,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                  ),
-                  SizedBox(height: height * (1 - .936)),
-                ],
-              ),
-            );
-          },
+                    SizedBox(height: height * (1 - .936)),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -1101,6 +1110,7 @@ class _ContactListState extends State<_ContactList> {
         )
         .toList();
     final input = OneUiSearchBar(
+      actionStyle: OneUiSearchActionStyle.contacts,
       hintText: '연락처 검색',
       textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
       controller: widget.controller,
@@ -1136,17 +1146,15 @@ class _ContactListState extends State<_ContactList> {
     ];
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(6, 4, 10, 0),
-          child: Row(
-            children: [
-              OneUiIconButton(
-                icon: OneUiIcons.back,
-                tooltip: '검색 닫기',
-                onPressed: widget.onClose ?? () => Navigator.of(context).pop(),
-              ),
-              Expanded(child: input),
-            ],
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 6, top: 4),
+            child: OneUiIconButton(
+              icon: OneUiIcons.back,
+              tooltip: '검색 닫기',
+              onPressed: widget.onClose ?? () => Navigator.of(context).pop(),
+            ),
           ),
         ),
         Expanded(
@@ -1154,6 +1162,12 @@ class _ContactListState extends State<_ContactList> {
             padding: const EdgeInsets.fromLTRB(10, 0, 10, 24),
             children: rows,
           ),
+        ),
+        // bottom_search_view centers a 52dp plate in a 70dp frame.
+        // The 10dp outer margin and 2dp padding precede the painted plate.
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: input,
         ),
       ],
     );
@@ -1208,17 +1222,64 @@ class _ContactTile extends StatelessWidget {
   );
 }
 
+// ContactPhoto loads a 6dp inset drawable into a bitmap at intrinsic size,
+// then fits that bitmap inside round_photo (36dp). The circle is independent.
+class _ContactShortcut extends StatelessWidget {
+  const _ContactShortcut({required this.favorite});
+  final bool favorite;
+  static const _group = OneUiIconData(
+    name: 'ic_group_person',
+    viewBoxWidth: 22.0,
+    viewBoxHeight: 22.0,
+    fillEvenOdd: false,
+    paths: [
+      'M14.458,10.628C15.701,10.628 16.709,9.622 16.709,8.379C16.709,7.135 15.701,6.128 14.458,6.128C13.216,6.128 12.209,7.135 12.209,8.379C12.209,9.622 13.216,10.628 14.458,10.628ZM14.214,11.804C13.811,11.804 13.42,11.859 13.048,11.951C13.928,12.931 14.46,14.164 14.46,15.486V16.979C14.46,17.476 14.864,17.879 15.36,17.879H17.764C18.261,17.879 18.663,17.476 18.663,16.979V15.649C18.663,13.655 16.671,11.804 14.214,11.804ZM8.111,11.36C5.474,11.36 3.336,13.346 3.336,15.486V16.979C3.336,17.476 3.74,17.879 4.236,17.879H11.985C12.482,17.879 12.885,17.476 12.885,16.979V15.486C12.885,13.346 10.748,11.36 8.111,11.36ZM8.111,9.859C9.696,9.859 10.98,8.575 10.98,6.99C10.98,5.405 9.696,4.121 8.111,4.121C6.526,4.121 5.242,5.405 5.242,6.99C5.242,8.575 6.526,9.859 8.111,9.859Z',
+    ],
+  );
+  static const _star = OneUiIconData(
+    name: 'ic_add_to_favorite_star_plus',
+    viewBoxWidth: 24.0,
+    viewBoxHeight: 24.0,
+    fillEvenOdd: true,
+    paths: [
+      'M12.221,3.526C12.32,3.575 12.4,3.655 12.448,3.753L14.928,8.77L20.471,9.575C20.744,9.614 20.934,9.868 20.894,10.141C20.878,10.25 20.827,10.351 20.748,10.427L16.737,14.333L17.684,19.846C17.731,20.119 17.548,20.377 17.275,20.424C17.167,20.442 17.055,20.425 16.958,20.374L12,17.77L7.041,20.374C6.797,20.502 6.494,20.408 6.365,20.164C6.314,20.066 6.296,19.955 6.315,19.846L7.262,14.333L3.251,10.427C3.053,10.235 3.049,9.918 3.242,9.72C3.319,9.642 3.419,9.59 3.528,9.575L9.072,8.77L11.551,3.753C11.673,3.506 11.973,3.404 12.221,3.526ZM12.013,9.214C11.682,9.214 11.413,9.483 11.413,9.814L11.413,11.714L9.508,11.715C9.176,11.715 8.907,11.984 8.907,12.315C8.907,12.646 9.176,12.915 9.508,12.915L11.413,12.914L11.413,14.816C11.413,15.147 11.682,15.416 12.013,15.416C12.345,15.416 12.614,15.147 12.614,14.816L12.614,12.914L14.516,12.915C14.848,12.915 15.117,12.646 15.117,12.315C15.117,11.984 14.848,11.715 14.516,11.715L12.614,11.714L12.614,9.814C12.614,9.483 12.345,9.214 12.013,9.214Z',
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final glyph = favorite ? _star : _group;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: favorite ? const Color(0xFFFFB64C) : const Color(0xFFBCBCBC),
+      ),
+      child: SizedBox.square(
+        dimension: _contactPhotoSize,
+        child: Center(
+          child: OneUiIcon(
+            glyph,
+            size:
+                _contactPhotoSize *
+                glyph.viewBoxWidth /
+                (glyph.viewBoxWidth + 12),
+            color: favorite ? const Color(0xFFFFFFFF) : const Color(0xCCFFFFFF),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ContactAvatar extends StatelessWidget {
   const _ContactAvatar({
     required this.accent,
-    this.icon = OneUiIcons.person,
     this.initial,
     this.initialSize,
     this.size = 34,
   });
 
   final Color accent;
-  final OneUiIconData icon;
   final String? initial;
   final double? initialSize;
   final double size;
@@ -1240,7 +1301,7 @@ class _ContactAvatar extends StatelessWidget {
           child: ExcludeSemantics(
             child: initial == null
                 ? OneUiIcon(
-                    icon,
+                    OneUiIcons.person,
                     size: size * .56,
                     color: theme.isDark ? OneUiColors.white : accent,
                   )
@@ -1981,10 +2042,7 @@ class _GalaxyMessagesDemoState extends State<GalaxyMessagesDemo> {
       (thread) =>
           thread.unread && _inbox(thread) && (_sim == 0 || thread.sim == _sim),
     );
-    const marker = OneUiBadge(
-      backgroundColor: Color(0xFFE65D10),
-      semanticLabel: '새 메시지',
-    );
+    const marker = OneUiBadge(semanticLabel: '새 메시지');
     final tabs = [
       for (final tab in _InboxTab.values)
         if (tab != _InboxTab.group || _group.isNotEmpty) tab,
@@ -2035,28 +2093,26 @@ class _GalaxyMessagesDemoState extends State<GalaxyMessagesDemo> {
       ],
       fab: Padding(
         padding: const EdgeInsetsDirectional.only(end: 8, bottom: 8),
-        child: OneUiFloatingActionButton(
-          icon: OneUiIcons.message,
-          semanticsLabel: '메시지 작성',
-          onPressed: _compose,
-        ),
+        child: GalaxyComposeButton.messages(onPressed: _compose),
       ),
+      bottom: _searching
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+              child: OneUiSearchBar(
+                actionStyle: OneUiSearchActionStyle.messages,
+                hintText: '대화 검색',
+                textStyle: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
+                autofocus: true,
+                showVoiceIcon: false,
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+              ),
+            )
+          : null,
       children: [
-        if (_searching) ...[
-          OneUiSearchBar(
-            hintText: '대화 검색',
-            textStyle: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
-            ),
-            autofocus: true,
-            showLeadingIcon: true,
-            showVoiceIcon: false,
-            controller: _search,
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 8),
-        ],
         if (visible.isEmpty)
           GalaxyEmpty(
             text: _search.text.trim().isEmpty && _tab == _InboxTab.unread

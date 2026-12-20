@@ -35,7 +35,8 @@ class OneUiRangeValues {
 
 /// Styling for a standard range control or a media trim track.
 enum OneUiRangeSliderStyle {
-  /// Accent-colored interval with two round thumbs.
+  /// Samsung Health interval with two round thumbs. The default 14dp
+  /// track has 21dp from each edge to the nearest thumb center at its limit.
   regular,
 
   /// Media trimmer with end handles and room for a thumbnail strip.
@@ -280,6 +281,12 @@ class _OneUiRangeSliderState extends State<OneUiRangeSlider> {
     required OneUiColorScheme colors,
     required Duration duration,
   }) {
+    // Health's tracker_sport_fcfcff_010102 has no night override.
+    final thumbFill =
+        colors.brightness == Brightness.dark &&
+            MediaQuery.highContrastOf(context)
+        ? const Color(0xFF010102)
+        : const Color(0xFFFCFCFF);
     final current = _valueOf(widget.values, thumb);
     final increased = _valueOf(_stepped(thumb, 1), thumb);
     final decreased = _valueOf(_stepped(thumb, -1), thumb);
@@ -332,7 +339,8 @@ class _OneUiRangeSliderState extends State<OneUiRangeSlider> {
           child: Center(
             child: AnimatedScale(
               scale:
-                  (_activeThumb == thumb || _focusedThumb == thumb) &&
+                  _isTrim &&
+                      (_activeThumb == thumb || _focusedThumb == thumb) &&
                       duration != Duration.zero
                   ? 1.12
                   : 1,
@@ -365,13 +373,9 @@ class _OneUiRangeSliderState extends State<OneUiRangeSlider> {
                         color: _focusedThumb == thumb
                             ? Color.alphaBlend(
                                 activeColor.withValues(alpha: .16),
-                                colors.brightness == Brightness.dark
-                                    ? const Color(0xFF010102)
-                                    : const Color(0xFFFCFCFF),
+                                thumbFill,
                               )
-                            : colors.brightness == Brightness.dark
-                            ? const Color(0xFF010102)
-                            : const Color(0xFFFCFCFF),
+                            : thumbFill,
                         border: Border.all(color: activeColor, width: 2),
                         shape: BoxShape.circle,
                       ),
@@ -458,6 +462,8 @@ class _OneUiRangeSliderState extends State<OneUiRangeSlider> {
         widget.inactiveColor ??
         (_isTrim
             ? colors.component
+            : !MediaQuery.highContrastOf(context)
+            ? const Color(0xFFC9C9CC)
             : dark
             ? const Color(0x26FCFCFF)
             : const Color(0x1A17171A));
@@ -472,10 +478,18 @@ class _OneUiRangeSliderState extends State<OneUiRangeSlider> {
             final width = constraints.hasBoundedWidth
                 ? constraints.maxWidth
                 : 240.0;
+            // BaseSlider adds half the excess over its 4dp reference track
+            // to mtrl_slider_track_side_padding. Rounded ends extend past
+            // the end centers by the radius of the track, not the thumb.
             final inset = math.min(
               width / 2,
-              (_isTrim ? 8 : math.max(_thumbSize, widget.trackHeight) / 2),
+              _isTrim
+                  ? 8.0
+                  : 16.0 + math.max(0.0, (widget.trackHeight - 4) / 2),
             );
+            final trackInset = _isTrim
+                ? 0.0
+                : math.max(0.0, inset - widget.trackHeight / 2);
             final span = width - 2 * inset;
             final targetWidth = math.min(width, _touchTarget);
             double physical(double value) {
@@ -536,9 +550,9 @@ class _OneUiRangeSliderState extends State<OneUiRangeSlider> {
                   alignment: Alignment.center,
                   children: [
                     _track(
-                      width: width,
-                      start: start,
-                      end: end,
+                      width: width - 2 * trackInset,
+                      start: start - trackInset,
+                      end: end - trackInset,
                       active: active,
                       inactive: inactive,
                     ),

@@ -9,6 +9,91 @@ Widget _host(Widget child) => OneUiApp(
 
 void main() {
   testWidgets(
+    'Messages SIM switcher inflates with end and bottom margins only',
+    (t) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      for (final direction in TextDirection.values) {
+        for (final label in ['SIM', '01234567890123456789']) {
+          await t.pumpWidget(
+            _host(
+              Directionality(
+                textDirection: direction,
+                child: OneUiMessageComposer(
+                  controller: controller,
+                  onSend: () {},
+                  simLabel: label,
+                ),
+              ),
+            ),
+          );
+          final bar = t.getRect(find.byType(OneUiMessageComposer));
+          final button = find.ancestor(
+            of: find.text(label),
+            matching: find.byType(OneUiTappable),
+          );
+          final rect = t.getRect(button);
+          expect(rect.top, bar.top);
+          expect(rect.height, 32);
+          expect(
+            rect.width,
+            label == 'SIM' ? equals(120.0) : greaterThan(120.0),
+          );
+          final rtl = direction == TextDirection.rtl;
+          expect(rtl ? rect.left - bar.left : bar.right - rect.right, 12);
+          final sim = t.getRect(find.byType(OneUiMessageSimIcon));
+          final text = t.getRect(find.text(label));
+          expect(rtl ? sim.left - text.right : text.left - sim.right, 5);
+          expect(
+            rtl ? rect.right - sim.right : sim.left - rect.left,
+            greaterThanOrEqualTo(16),
+          );
+          final surface = t.widget<DecoratedBox>(
+            find
+                .descendant(of: button, matching: find.byType(DecoratedBox))
+                .first,
+          );
+          expect(
+            (surface.decoration as ShapeDecoration).color,
+            const Color(0xFFFCFCFC),
+          );
+        }
+      }
+    },
+  );
+
+  testWidgets(
+    'SendButtonLayout and InputVoiceButtonLayout dim the drawable to 77',
+    (t) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      for (final enabled in [false, true]) {
+        for (final voice in [false, true]) {
+          controller.text = voice ? '' : 'Test';
+          await t.pumpWidget(
+            _host(
+              OneUiMessageComposer(
+                controller: controller,
+                onSend: enabled ? () {} : null,
+                onVoice: enabled ? () {} : null,
+              ),
+            ),
+          );
+          await t.pumpAndSettle();
+          final target = find.bySemanticsLabel(
+            voice ? 'Record voice message' : 'Send',
+          );
+          final glyph = t.widget<OneUiIcon>(
+            find.descendant(of: target, matching: find.byType(OneUiIcon)),
+          );
+          expect(glyph.color!.toARGB32() >> 24, enabled ? 255 : 77);
+          expect(t.getSize(target), const Size.square(38));
+        }
+      }
+    },
+  );
+
+  testWidgets(
     'tapping the same caret after Android Back reopens the keyboard',
     (tester) async {
       final focus = FocusNode();
@@ -193,18 +278,18 @@ void main() {
     Offset position(String action) =>
         tester.getCenter(find.bySemanticsLabel(action)) -
         tester.getTopLeft(bar);
-    expect(tester.getSize(bar), const Size(360, 110));
-    expect(position('Gallery'), const Offset(36, 81));
-    expect(position('Camera'), const Offset(78, 81));
-    expect(position('Add attachment'), const Offset(120, 81));
-    expect(position('Stickers'), const Offset(287, 81));
-    expect(position('Record voice message'), const Offset(331, 81));
+    expect(tester.getSize(bar), const Size(360, 102));
+    expect(position('Gallery'), const Offset(36, 73));
+    expect(position('Camera'), const Offset(78, 73));
+    expect(position('Add attachment'), const Offset(120, 73));
+    expect(position('Stickers'), const Offset(287, 73));
+    expect(position('Record voice message'), const Offset(331, 73));
     controller.text = 'Hello';
     await tester.pumpWidget(composer(counter: '155/160'));
     await tester.pumpAndSettle();
-    expect(tester.getSize(bar), const Size(360, 120));
-    expect(position('Show attachments'), const Offset(26, 91));
-    expect(position('Send'), const Offset(331, 91));
+    expect(tester.getSize(bar), const Size(360, 112));
+    expect(position('Show attachments'), const Offset(26, 83));
+    expect(position('Send'), const Offset(331, 83));
     expect(
       tester.getTopLeft(find.byType(EditableText)).dx -
           tester.getTopLeft(bar).dx,
