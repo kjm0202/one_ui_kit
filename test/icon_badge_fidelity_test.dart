@@ -1,11 +1,12 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:one_ui_kit/one_ui_kit.dart';
+
+import 'fixtures/samsung_sections.dart';
 
 const _captureKey = ValueKey('icon-capture');
 const _sampleIcon = OneUiIconData(name: 'sample', paths: ['M3 3 H21 V21 H3 Z']);
@@ -65,36 +66,48 @@ Color _pixel(({ByteData bytes, int width, int height}) image, int x, int y) {
   );
 }
 
+Future<void> _expectSections(
+  WidgetTester tester,
+  OneUiIconData icon,
+  TextDirection direction,
+) async {
+  await tester.pumpWidget(_host(OneUiIcon(icon), direction: direction));
+  // Integrate the full area of one physical pixel. A single sample at
+  // the edge of Messages' filter rounds differently in CanvasKit.
+  const n = iconSamples;
+  final image = await _pixels(tester, samples: n);
+  expect((image.width, image.height), (72 * n, 72 * n));
+  for (final (axis, line, start, end, ink, center) in samsungSections[icon]!) {
+    var area = 0.0;
+    var moment = 0.0;
+    for (var i = start * n; i < end * n; i++) {
+      for (var j = line * n; j < (line + 1) * n; j++) {
+        final (x, y) = axis == Axis.horizontal ? (i, j) : (j, i);
+        final opacity = _pixel(image, x, y).a / (n * n);
+        area += opacity;
+        moment += ((i + .5) / n) * opacity;
+      }
+    }
+    final reason = '${icon.name} $direction $axis $line';
+    expect(area, closeTo(ink, .25), reason: reason);
+    expect(moment / area, closeTo(center, .2), reason: reason);
+  }
+}
+
 void main() {
   testWidgets('Samsung widget glyphs preserve their 3x ink coverage', (
     tester,
   ) async {
-    // The source viewports are scaled to the same 72 px square as the gallery.
-    // A small tolerance accounts for engine-specific edge antialiasing.
-    const samples = [
-      (OneUiIcons.check, 344),
-      (OneUiIcons.chevronDown, 331),
-      (OneUiIcons.chevronUp, 332),
-      // CanvasKit and Skwasm quantize the long diagonals differently from Skia.
-      (OneUiIcons.chevronRight, kIsWeb ? 354 : 335),
-      (OneUiIcons.menu, 614),
-      (OneUiIcons.person, 1151),
-      (OneUiIcons.refresh, 740),
-      (OneUiIcons.locationOutline, 937),
-      (OneUiIcons.lightMode, 809),
-      (OneUiIcons.darkMode, 733),
-      (OneUiIcons.privacy, 1037),
-      (OneUiIcons.power, 497),
-      (OneUiIcons.cloud, 1879),
-    ];
-    for (final (icon, area) in samples) {
+    expect(samsungInkArea, hasLength(13));
+    for (final MapEntry(key: icon, value: area) in samsungInkArea.entries) {
       await tester.pumpWidget(_host(OneUiIcon(icon)));
-      final image = await _pixels(tester);
-      var ink = 0.0;
+      final image = await _pixels(tester, samples: iconSamples);
+      var alpha = 0;
       for (var i = 3; i < image.bytes.lengthInBytes; i += 4) {
-        ink += image.bytes.getUint8(i) / 255;
+        alpha += image.bytes.getUint8(i);
       }
-      expect(ink, closeTo(area, area * .03), reason: icon.name);
+      final ink = alpha / (255 * iconSamples * iconSamples);
+      expect(ink, closeTo(area, area * .01), reason: icon.name);
     }
     await tester.pumpWidget(_host(const OneUiIcon(OneUiIcons.addFilled)));
     final add = await _pixels(tester);
@@ -155,140 +168,23 @@ void main() {
   testWidgets(
     'Clock, Messages and My Files icons retain S25 geometry in both directions',
     (tester) async {
-      // S25 icons at 3px/dp. Each sample measures ink coverage and its
-      // centroid on a row or column of the icon, relative to its 24dp slot.
-      final samples = {
-        OneUiAppTabIcons.alarm: [
-          (Axis.horizontal, 14, 0, 18, 5.93, 15.02),
-          (Axis.horizontal, 30, 28, 45, 4.52, 35.41),
-          (Axis.horizontal, 37, 8, 22, 4.49, 13.50),
-          (Axis.vertical, 40, 22, 42, 4.50, 36.27),
-        ],
-        OneUiAppTabIcons.alarmSelected: [
-          (Axis.horizontal, 37, 8, 22, 10.74, 16.61),
-          (Axis.horizontal, 59, 15, 31, 12.08, 23.56),
-        ],
-        OneUiAppTabIcons.worldClock: [
-          (Axis.horizontal, 29, 20, 33, 4.57, 27.37),
-          (Axis.horizontal, 46, 35, 45, 4.56, 38.31),
-          (Axis.horizontal, 61, 10, 38, 8.15, 33.70),
-        ],
-        OneUiAppTabIcons.worldClockSelected: [
-          (Axis.horizontal, 31, 27, 46, 14.30, 35.99),
-          (Axis.horizontal, 47, 39, 65, 15.42, 50.31),
-          (Axis.vertical, 20, 23, 41, 13.57, 30.70),
-        ],
-        OneUiAppTabIcons.stopwatch: [
-          (Axis.horizontal, 11, 20, 48, 22.09, 35.99),
-          (Axis.horizontal, 24, 45, 62, 13.12, 51.86),
-          (Axis.vertical, 35, 24, 41, 12.48, 32.87),
-        ],
-        OneUiIcons.timeZoneConverter: [
-          (Axis.horizontal, 22, 0, 20, 4.50, 12.00),
-          (Axis.horizontal, 22, 32, 61, 4.51, 48.00),
-          (Axis.vertical, 29, 0, 20, 4.51, 12.50),
-          (Axis.vertical, 29, 20, 35, 4.50, 31.72),
-          (Axis.vertical, 34, 35, 50, 4.51, 40.30),
-          (Axis.vertical, 34, 50, 72, 4.52, 59.48),
-        ],
-        OneUiIcons.conversationFilter: [
-          (Axis.horizontal, 17, 0, 52, 46.20, 26.14),
-          (Axis.horizontal, 37, 0, 30, 22.97, 14.62),
-          (Axis.horizontal, 56, 0, 30, 23.13, 14.61),
-        ],
-        OneUiIcons.toolbarSearch: [
-          (Axis.horizontal, 31, 0, 23, 4.62, 12.13),
-          (Axis.horizontal, 31, 37, 66, 4.64, 50.39),
-          (Axis.horizontal, 56, 45, 66, 6.49, 56.50),
-        ],
-        // The slot offset belongs to the toolbar, not the vector.
-        OneUiIcons.toolbarMore: [
-          (Axis.horizontal, 17, 17, 54, 8.86, 36.00),
-          (Axis.horizontal, 36, 17, 54, 8.79, 36.00),
-          (Axis.horizontal, 54, 17, 54, 8.87, 36.00),
-        ],
-        OneUiIcons.searchCompact: [
-          (Axis.horizontal, 31, 0, 22, 4.54, 12.75),
-          (Axis.horizontal, 61, 49, 68, 4.07, 60.45),
-          (Axis.vertical, 31, 4, 21, 4.50, 12.72),
-        ],
-        OneUiIcons.searchVoice: [
-          (Axis.horizontal, 18, 10, 62, 19.81, 36.00),
-          (Axis.horizontal, 33, 8, 24, 4.54, 17.96),
-          (Axis.horizontal, 61, 15, 57, 29.51, 35.99),
-          (Axis.vertical, 36, 43, 56, 4.53, 50.91),
-        ],
-      };
+      expect(samsungSections, hasLength(12));
+      expect(samsungSections.values.expand((v) => v), hasLength(47));
       for (final direction in TextDirection.values) {
-        for (final MapEntry(key: icon, value: lines) in samples.entries) {
-          await tester.pumpWidget(_host(OneUiIcon(icon), direction: direction));
-          // Integrate each 3x reference pixel over a 4×4 grid. A single
-          // native sample at the edge of Messages' filter rounds differently
-          // in CanvasKit. This keeps the same rows, columns and tolerances.
-          const samples = 4;
-          final image = await _pixels(tester, samples: samples);
-          expect((image.width, image.height), (72 * samples, 72 * samples));
-          for (final (axis, line, start, end, ink, center) in lines) {
-            var area = 0.0;
-            var moment = 0.0;
-            for (var i = start * samples; i < end * samples; i++) {
-              for (var j = line * samples; j < (line + 1) * samples; j++) {
-                final (x, y) = axis == Axis.horizontal ? (i, j) : (j, i);
-                final opacity = _pixel(image, x, y).a / (samples * samples);
-                area += opacity;
-                moment += ((i + .5) / samples) * opacity;
-              }
-            }
-            final reason = '${icon.name} $direction $axis $line';
-            expect(area, closeTo(ink, .45), reason: reason);
-            expect(moment / area, closeTo(center, .4), reason: reason);
-          }
+        for (final icon in samsungSections.keys) {
+          if (icon == OneUiAppTabIcons.timer) continue;
+          await _expectSections(tester, icon, direction);
         }
       }
     },
   );
 
-  testWidgets('unselected Timer sides follow the S25 outline at 3px per dp', (
+  testWidgets('Timer walls and sand follow the unselected APK vector', (
     tester,
   ) async {
-    await tester.pumpWidget(_host(const OneUiIcon(OneUiAppTabIcons.timer)));
-    final image = await _pixels(tester);
-    expect((image.width, image.height), (72, 72));
-
-    // Centroids from the unselected timer in the S25 Stopwatch capture.
-    const leftOutline = {
-      23: 21.39,
-      26: 22.82,
-      29: 25.66,
-      32: 29.34,
-      35: 31.94,
-      38: 30.36,
-      41: 27.01,
-    };
-    for (final MapEntry(key: y, value: measuredX) in leftOutline.entries) {
-      var area = 0.0;
-      var moment = 0.0;
-      for (var x = 16; x < 35; x++) {
-        final opacity = _pixel(image, x, y).a;
-        area += opacity;
-        moment += (x + .5) * opacity;
-      }
-      expect(area, greaterThan(4), reason: 'outline at row $y');
-      expect(moment / area, closeTo(measuredX, .45), reason: 'row $y');
-    }
-
-    // The S25 wall broadens above the waist, and the sand reaches both edges.
-    const coverage = [
-      (31, 16, 35, 7.89),
-      (48, 27, 45, 14.60),
-      (50, 27, 45, 16.52),
-    ];
-    for (final (y, start, end, expected) in coverage) {
-      var area = 0.0;
-      for (var x = start; x < end; x++) {
-        area += _pixel(image, x, y).a;
-      }
-      expect(area, closeTo(expected, .55), reason: 'coverage at row $y');
+    expect(samsungSections[OneUiAppTabIcons.timer], hasLength(10));
+    for (final direction in TextDirection.values) {
+      await _expectSections(tester, OneUiAppTabIcons.timer, direction);
     }
   });
 
