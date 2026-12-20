@@ -1,0 +1,16 @@
+# Publish the library and a runnable sample. Keep the gallery, Samsung
+# artwork, research inputs, local screenshots and build outputs out of pub.
+/*
+!/lib/
+!/pubspec.yaml
+!/README.md
+!/CHANGELOG.md
+!/LICENSE
+!/screenshots/
+/screenshots/*
+!/screenshots/display.png
+!/screenshots/timeout.png
+!/screenshots/palette.png
+!/example/
+/example/*
+!/example/example.dart

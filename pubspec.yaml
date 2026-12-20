@@ -1,0 +1,29 @@
+name: one_ui_kit
+description: Flutter widgets and themes inspired by Samsung One UI, with collapsible headers, settings lists, navigation, dialogs and pickers.
+version: 1.0.0
+topics:
+  - design-system
+  - widgets
+  - one-ui
+  - theming
+
+screenshots:
+  - description: A light Display screen with an expanded title, a brightness slider and grouped settings rows.
+    path: screenshots/display.png
+  - description: A screen timeout dialog with four radio options and separate Cancel and Done actions.
+    path: screenshots/timeout.png
+  - description: The dark color picker with swatches, RGB values and recently used colors.
+    path: screenshots/palette.png
+
+environment:
+  sdk: ^3.14.2
+  flutter: ">=3.50.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

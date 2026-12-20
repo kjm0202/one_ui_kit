@@ -1,0 +1,292 @@
+import 'package:flutter/widgets.dart';
+import 'package:one_ui_kit/one_ui_kit.dart';
+
+import 'catalog/component_page.dart';
+import 'catalog/components_home.dart';
+import 'catalog/registry.dart';
+import 'catalog/styles_page.dart';
+import 'gallery_l10n.dart';
+import 'pages/galaxy_controls_page.dart';
+import 'pages/galaxy_demos/galaxy_demo_index.dart';
+import 'pages/galaxy_demos/galaxy_demo_navigation.dart';
+import 'pages/galaxy_hub_page.dart';
+import 'pages/icons_browser_page.dart';
+import 'pages/settings_demo_page.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await OneUiTypography.loadDeviceFonts();
+  runApp(const OneUiGalleryApp());
+}
+
+class OneUiGalleryApp extends StatefulWidget {
+  const OneUiGalleryApp({
+    super.key,
+    this.initialRoute,
+    this.initialLanguage = GalleryLanguage.system,
+  });
+
+  final String? initialRoute;
+  final GalleryLanguage initialLanguage;
+
+  @override
+  State<OneUiGalleryApp> createState() => _OneUiGalleryAppState();
+}
+
+class _OneUiGalleryAppState extends State<OneUiGalleryApp> {
+  late GalleryLanguage language = widget.initialLanguage;
+  OneUiThemeMode mode = OneUiThemeMode.system;
+  Color accent = const Color(0xFF387AFF);
+  bool blur = true;
+  static const _appIndexes = {'/galaxy-apps', galaxyDemoIndexRoute};
+
+  final _heroController = HeroController();
+
+  // Details keep the tab that opened them, including links from an app.
+  // A tab change affects the home frame only. Rebuilding OneUiApp here would
+  // also rebuild the pages that Navigator is in the middle of dismissing.
+  late final _index = ValueNotifier<int>(_initialTab());
+  late final _visited = <int>{_index.value};
+
+  @override
+  void dispose() {
+    _index.dispose();
+    super.dispose();
+  }
+
+  String get _initialRoute {
+    final platformRoute =
+        WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+    return platformRoute != '/' ? platformRoute : widget.initialRoute ?? '/';
+  }
+
+  int _initialTab() {
+    final route = _initialRoute;
+    if (_appIndexes.contains(route) ||
+        GalaxyApp.values.any(
+          (app) => app.route == route || app.launchRoute == route,
+        )) {
+      return 1;
+    }
+    if (StyleSection.values.any((style) => style.route == route)) return 2;
+    return 0;
+  }
+
+  void _select(int tab) {
+    if (_index.value == tab) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    _visited.add(tab);
+    _index.value = tab;
+  }
+
+  WidgetBuilder _page(Widget page, {int? tab}) =>
+      (context) => _GalleryFrame(
+        index: tab ?? _index.value,
+        onSelect: (newIndex) {
+          _select(newIndex);
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        },
+        child: page,
+      );
+
+  late final _routes = <String, WidgetBuilder>{
+    '/': _home,
+    '/preview-settings': _page(const SettingsDemoPage()),
+    for (final group in Category.values)
+      group.route: _page(CategoryPage(group)),
+    for (final sample in Sample.values)
+      sample.route: _page(ComponentPage(sample)),
+    for (final app in GalaxyApp.values)
+      app.route: _page(AppOverviewPage(app), tab: 1),
+    for (final section in StyleSection.values)
+      section.route: _page(
+        section == StyleSection.icons
+            ? const IconsBrowserPage()
+            : StylePage(section),
+        tab: 2,
+      ),
+    '/galaxy-controls': (_) =>
+        const GalaxyDemoNavigation(isLaunch: true, child: GalaxyControlsPage()),
+    // Existing links now land in the corresponding catalog location.
+    '/navigation': _page(const CategoryPage(Category.navigation)),
+    '/overlays': _page(const CategoryPage(Category.overlays)),
+    for (final route in _appIndexes)
+      route: _page(const GalaxyHubPage(), tab: 1),
+    ...buildGalaxyDemoRoutes(onMode: _setMode),
+  };
+
+  void _setMode(OneUiThemeMode value) => setState(() => mode = value);
+  void _setLanguage(GalleryLanguage value) => setState(() => language = value);
+
+  List<Route<dynamic>> _initialRoutes(String route) {
+    // A direct demo link returns to the Apps tab in one step. The legacy
+    // /galaxy-clones index is also a valid link, so don't add it as a parent.
+    final destination = _appIndexes.contains(route) ? null : _routes[route];
+    return [
+      OneUiPageRoute<void>(
+        settings: const RouteSettings(name: '/'),
+        builder: _home,
+      ),
+      if (route != '/' && destination != null)
+        OneUiPageRoute<void>(
+          settings: RouteSettings(name: route),
+          builder: destination,
+        ),
+    ];
+  }
+
+  Widget _home(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: _index,
+    builder: (context, index, _) => _GalleryFrame(
+      index: index,
+      onSelect: _select,
+      child: IndexedStack(
+        index: index,
+        children: [
+          for (final (i, page) in const <Widget>[
+            ComponentsHome(),
+            GalaxyHubPage(),
+            StylesPage(),
+          ].indexed)
+            if (_visited.contains(i))
+              TickerMode(
+                enabled: index == i,
+                child: ExcludeFocus(excluding: index != i, child: page),
+              )
+            else
+              const SizedBox.shrink(),
+        ],
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => GalleryLocaleScope(
+    language: language,
+    onLanguageChanged: _setLanguage,
+    child: PreviewSettings(
+      mode: mode,
+      accent: accent,
+      blur: blur,
+      onMode: _setMode,
+      onAccent: (value) => setState(() => accent = value),
+      onBlur: (value) => setState(() => blur = value),
+      child: OneUiApp(
+        title: 'One UI Gallery',
+        navigatorObservers: [_heroController],
+        onGenerateTitle: (context) => GalleryL10n.of(context).appTitle,
+        locale: switch (language) {
+          GalleryLanguage.system => null,
+          GalleryLanguage.ko => const Locale('ko'),
+          GalleryLanguage.en => const Locale('en', 'US'),
+        },
+        supportedLocales: const [Locale('en', 'US'), Locale('ko')],
+        debugShowCheckedModeBanner: false,
+        theme: OneUiThemeData.light(primaryColor: accent, blurEnabled: blur),
+        darkTheme: OneUiThemeData.dark(primaryColor: accent, blurEnabled: blur),
+        themeMode: mode,
+        initialRoute: widget.initialRoute,
+        onGenerateInitialRoutes: _initialRoutes,
+        routes: _routes,
+      ),
+    ),
+  );
+}
+
+/// Keeps the tab bar available while browsing. Launched apps own their chrome.
+class _GalleryFrame extends StatefulWidget {
+  const _GalleryFrame({
+    required this.index,
+    required this.onSelect,
+    required this.child,
+  });
+  final int index;
+  final ValueChanged<int> onSelect;
+  final Widget child;
+  @override
+  State<_GalleryFrame> createState() => _GalleryFrameState();
+}
+
+class _GalleryFrameState extends State<_GalleryFrame> {
+  bool expanded = false;
+  final contentKey = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = GalleryL10n.of(context);
+    final compact = OneUiBreakpoints.isCompact(context);
+    final destinations = [
+      OneUiNavigationRailItem(
+        icon: OneUiIcons.grid,
+        label: l10n.tabComponents,
+        semanticsLabel: l10n.tabSemantics('Components', '컴포넌트'),
+      ),
+      OneUiNavigationRailItem(
+        icon: OneUiIcons.appsOutline,
+        selectedIcon: OneUiIcons.apps,
+        label: l10n.tabApps,
+        semanticsLabel: l10n.tabSemantics('Apps', '앱 예제'),
+      ),
+      OneUiNavigationRailItem(
+        icon: OneUiIcons.palette,
+        label: l10n.tabStyles,
+        semanticsLabel: l10n.tabSemantics('Styles', '스타일'),
+      ),
+    ];
+    final content = KeyedSubtree(key: contentKey, child: widget.child);
+    if (compact) {
+      final showLabels =
+          MediaQuery.sizeOf(context).width >= 320 &&
+          MediaQuery.textScalerOf(context).scale(10) <= 13;
+      return OneUiScaffold(
+        extendBody: true,
+        body: content,
+        // Keep the same glass bar in place while catalog pages slide below it.
+        bottomNavigationBar: Hero(
+          tag: _GalleryFrame,
+          transitionOnUserGestures: true,
+          child: OneUiNavigationBar(
+            style: OneUiNavigationBarStyle.appTabs,
+            showLabels: showLabels,
+            destinations: [
+              for (final item in destinations)
+                OneUiNavigationDestination(
+                  icon: item.icon,
+                  selectedIcon: item.selectedIcon,
+                  label: item.label,
+                  tooltip: showLabels ? null : item.label,
+                  semanticsLabel: item.semanticsLabel,
+                ),
+            ],
+            selectedIndex: widget.index,
+            onDestinationSelected: widget.onSelect,
+          ),
+        ),
+      );
+    }
+    return OneUiScaffold(
+      body: OneUiNavigationRailLayout(
+        rail: OneUiNavigationRail(
+          items: destinations,
+          selectedIndex: widget.index,
+          onItemSelected: widget.onSelect,
+          expanded: expanded,
+          onExpandedChanged: (value) => setState(() => expanded = value),
+          menuSemanticsLabel: l10n.t('Toggle navigation menu', '탐색 메뉴 전환'),
+          footer: OneUiIconButton(
+            icon: OneUiTheme.of(context).isDark
+                ? OneUiIcons.lightMode
+                : OneUiIcons.darkMode,
+            semanticsLabel: l10n.t('Toggle gallery theme', '갤러리 테마 전환'),
+            onPressed: () => PreviewSettings.of(context).onMode(
+              OneUiTheme.of(context).isDark
+                  ? OneUiThemeMode.light
+                  : OneUiThemeMode.dark,
+            ),
+          ),
+        ),
+        body: content,
+      ),
+    );
+  }
+}
