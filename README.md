@@ -143,4 +143,6 @@ The Samsung app icons in the gallery belong to their respective rights
 holders. The package archive excludes the gallery images and device
 resource archives. Use your own authorized artwork with `OneUiAppIcon.image`.
 
-Rights to third-party designs and marks remain with their respective owners.
+The library includes monochrome paths adapted from Samsung app drawables
+and custom-drawn glyphs. Rights to third-party designs and marks
+remain with their respective owners.
