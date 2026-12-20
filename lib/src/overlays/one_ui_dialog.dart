@@ -113,11 +113,9 @@ class OneUiDialog extends StatelessWidget {
         ),
       if (descriptionContent != null)
         Padding(
-          padding: EdgeInsets.fromLTRB(
-            0,
-            standard ? 16 : 0,
-            0,
-            standard ? spacing.messageBottom : 0,
+          // SESL puts the title-to-message gap on title_template alone.
+          padding: EdgeInsets.only(
+            bottom: standard ? spacing.messageBottom : 0,
           ),
           child: DefaultTextStyle(
             style: dialogText(theme.textTheme.body).copyWith(
@@ -252,6 +250,7 @@ class OneUiDialog extends StatelessWidget {
                           child: DialogActions(
                             actions: actions,
                             axis: actionsAxis,
+                            dividerAlpha: standard ? .23 : 1,
                           ),
                         ),
                       ),

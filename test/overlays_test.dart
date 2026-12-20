@@ -105,7 +105,9 @@ void main() {
       final divider = find.descendant(
         of: surface,
         matching: find.byWidgetPredicate(
-          (w) => w is ColoredBox && w.color == const Color(0xFF848487),
+          (w) =>
+              w is ColoredBox &&
+              w.color == const Color(0xFF848487).withValues(alpha: .23),
         ),
       );
       expect(tester.getSize(divider), const Size(1, 16));

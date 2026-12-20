@@ -58,11 +58,13 @@ class DialogActions extends StatelessWidget {
     required this.actions,
     this.axis = OneUiDialogActionsAxis.horizontal,
     this.horizontalMinHeight = 36,
+    this.dividerAlpha = 1,
   });
 
   final List<OneUiDialogAction> actions;
   final OneUiDialogActionsAxis axis;
   final double horizontalMinHeight;
+  final double dividerAlpha;
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +86,9 @@ class DialogActions extends StatelessWidget {
       );
     }
     final theme = OneUiTheme.of(context);
+    final dividerColor = theme.isDark
+        ? const Color(0xFFA3A3A7)
+        : const Color(0xFF848487);
     return LayoutBuilder(
       builder: (context, constraints) {
         // Galaxy buttons share the space left over after measuring their labels.
@@ -113,9 +118,7 @@ class DialogActions extends StatelessWidget {
                   width: 1,
                   height: 16,
                   child: ColoredBox(
-                    color: theme.isDark
-                        ? const Color(0xFFA3A3A7)
-                        : const Color(0xFF848487),
+                    color: dividerColor.withValues(alpha: dividerAlpha),
                   ),
                 ),
               SizedBox(

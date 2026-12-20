@@ -59,7 +59,7 @@ void main() {
       final button = tester.getRect(_dialogChild(find.byType(OneUiTappable)));
       if (size.width <= 400) expect(frame.left, inset);
       expect(title.top - frame.top, closeTo(top, .01));
-      expect(message.top - title.bottom, closeTo(titleBottom + 16, .01));
+      expect(message.top - title.bottom, closeTo(titleBottom, .01));
       expect(button.top - message.bottom, closeTo(messageBottom, .01));
       expect(frame.bottom - button.bottom, closeTo(actionsBottom, .01));
       Navigator.of(tester.element(surface)).pop();
@@ -85,6 +85,25 @@ void main() {
   }
 
   for (final style in [OneUiDialogStyle.modern, OneUiDialogStyle.legacy]) {
+    testWidgets('S25 ${style.name} message without a title', (tester) async {
+      final context = await _openHost(tester);
+      final result = showOneUiDialog<void>(
+        context: context,
+        builder: (_) => OneUiDialog(
+          style: style,
+          description: 'Message',
+          actions: const [OneUiDialogAction(label: 'OK')],
+        ),
+      );
+      await tester.pumpAndSettle();
+      final surface = _dialogChild(find.byType(OneUiBlurSurface));
+      final message = tester.getRect(find.text('Message'));
+      expect(message.top - tester.getRect(surface).top, closeTo(24, .01));
+      Navigator.of(tester.element(surface)).pop();
+      await tester.pumpAndSettle();
+      await result;
+    });
+
     testWidgets('S25 ${style.name} dialog frame and backdrop', (tester) async {
       final context = await _openHost(tester);
       final result = showOneUiDialog<void>(
