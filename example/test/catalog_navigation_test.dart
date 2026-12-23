@@ -157,6 +157,60 @@ void main() {
     },
   );
 
+  testWidgets(
+    'wide navigation rail stays fixed, keeps expanded state, and hides in demos',
+    (tester) async {
+      await launch(tester, size: const Size(1024, 768));
+      final rail = find.byType(OneUiNavigationRail);
+      final original = tester.getRect(rail);
+      void expectStationary(Rect expected) {
+        expect(rail, findsOneWidget);
+        expect(tester.getRect(rail), expected);
+      }
+
+      for (final interrupt in [false, true]) {
+        await tester.tap(keyed('group-overlays'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 92));
+        expectStationary(original);
+        if (!interrupt) await tester.pumpAndSettle();
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 54));
+        expectStationary(original);
+        await tester.pumpAndSettle();
+        expectStationary(original);
+        expect(find.byType(ComponentsHome), findsOneWidget);
+      }
+
+      // Expanding the rail persists across nested navigation and fullscreen demos.
+      await tap(tester, find.bySemanticsLabel('Toggle navigation menu'));
+      expect(tester.widget<OneUiNavigationRail>(rail).expanded, isTrue);
+      final expandedRect = tester.getRect(rail);
+      expect(expandedRect.width, greaterThan(original.width));
+
+      await openTab(tester, 'Apps');
+      expectStationary(expandedRect);
+      await tap(tester, keyed('galaxy-demo-gallery'));
+      expectStationary(expandedRect);
+      expect(tester.widget<OneUiNavigationRail>(rail).expanded, isTrue);
+
+      await tap(tester, keyed('launch-gallery'));
+      expect(find.byType(GalaxyPhotoDemo), findsOneWidget);
+      expect(rail, findsNothing);
+
+      await back(tester);
+      expect(find.byType(AppOverviewPage), findsOneWidget);
+      expectStationary(expandedRect);
+      expect(tester.widget<OneUiNavigationRail>(rail).expanded, isTrue);
+
+      await openTab(tester, 'Styles');
+      expect(find.byType(StylesPage), findsOneWidget);
+      expectStationary(expandedRect);
+      expect(find.byType(Navigator, skipOffstage: false), findsOneWidget);
+    },
+  );
+
   testWidgets('Each grid category opens its complete canonical list', (
     tester,
   ) async {
