@@ -2,7 +2,10 @@
 
 [pub.dev](https://pub.dev/packages/one_ui_kit) · [API reference](https://pub.dev/documentation/one_ui_kit/latest/) · [Example](https://pub.dev/packages/one_ui_kit/example) · [Changelog](https://pub.dev/packages/one_ui_kit/changelog)
 
+![One UI Kit for Flutter](screenshots/banner.png)
+
 One UI Kit is a Flutter widget library inspired by Samsung One UI 8.5 and 9.
+
 
 ## Installation
 
