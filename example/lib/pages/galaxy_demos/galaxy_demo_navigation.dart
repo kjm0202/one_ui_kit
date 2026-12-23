@@ -5,7 +5,7 @@ import 'package:one_ui_kit/one_ui_kit.dart';
 import '../../gallery_l10n.dart';
 
 bool get showsGalleryReturn =>
-    kIsWeb || defaultTargetPlatform != TargetPlatform.android;
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
 /// Keeps the demo's outer navigation in the gallery, outside the app chrome.
 class GalaxyDemoNavigation extends StatelessWidget {

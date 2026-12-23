@@ -65,6 +65,25 @@ class _OneUiGalleryAppState extends State<OneUiGalleryApp> {
     fullscreenRoutes: _fullscreenRoutes,
     routeTab: _routeTab,
     state: _shellState,
+    onTopNamedRouteChanged: _handleTopNamedRouteChanged,
+  );
+  late final _routeInformationProvider = PlatformRouteInformationProvider(
+    initialRouteInformation: RouteInformation(uri: Uri.parse(_initialRoute)),
+  );
+  late final _backButtonDispatcher = RootBackButtonDispatcher();
+  late final _routerDelegate = _GalleryRouterDelegate(
+    navigatorKey: _navigatorKey,
+    initialRoute: _initialRoute,
+    onGenerateInitialRoutes: _initialRoutes,
+    onGenerateRoute: _generateRoute,
+    observers: [_heroController, _routeObserver],
+    routeObserver: _routeObserver,
+    onSelectAppIndex: () {
+      _select(1);
+      _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+    },
+    isAppIndex: _appIndexes.contains,
+    hasRoute: _routes.containsKey,
   );
 
   @override
@@ -72,7 +91,19 @@ class _OneUiGalleryAppState extends State<OneUiGalleryApp> {
     _index.dispose();
     _railExpanded.dispose();
     _shellState.dispose();
+    _routeInformationProvider.dispose();
+    _routerDelegate.dispose();
     super.dispose();
+  }
+
+  void _handleTopNamedRouteChanged(String path, {required bool isPop}) {
+    _routerDelegate.reportRouteChange(path, isPop: isPop);
+  }
+
+  Route<dynamic>? _generateRoute(RouteSettings settings) {
+    final builder = _routes[settings.name];
+    if (builder == null) return null;
+    return OneUiPageRoute<void>(settings: settings, builder: builder);
   }
 
   static int? _routeTab(String? route) {
@@ -247,10 +278,12 @@ class _OneUiGalleryAppState extends State<OneUiGalleryApp> {
       onMode: _setMode,
       onAccent: (value) => setState(() => accent = value),
       onBlur: (value) => setState(() => blur = value),
-      child: OneUiApp(
+      child: OneUiApp.router(
         title: 'One UI Gallery',
-        navigatorKey: _navigatorKey,
-        navigatorObservers: [_heroController, _routeObserver],
+        routeInformationProvider: _routeInformationProvider,
+        routeInformationParser: const _GalleryRouteParser(),
+        routerDelegate: _routerDelegate,
+        backButtonDispatcher: _backButtonDispatcher,
         builder: _buildShell,
         onGenerateTitle: (context) => GalleryL10n.of(context).appTitle,
         locale: switch (language) {
@@ -263,9 +296,6 @@ class _OneUiGalleryAppState extends State<OneUiGalleryApp> {
         theme: OneUiThemeData.light(primaryColor: accent, blurEnabled: blur),
         darkTheme: OneUiThemeData.dark(primaryColor: accent, blurEnabled: blur),
         themeMode: mode,
-        initialRoute: widget.initialRoute,
-        onGenerateInitialRoutes: _initialRoutes,
-        routes: _routes,
       ),
     ),
   );
@@ -306,59 +336,182 @@ class _ShellRouteState {
   int get hashCode => Object.hash(showRail, fixedTab);
 }
 
+class _GalleryRouteParser extends RouteInformationParser<String> {
+  const _GalleryRouteParser();
+
+  @override
+  Future<String> parseRouteInformation(
+    RouteInformation routeInformation,
+  ) async {
+    final path = routeInformation.uri.path;
+    return path.isEmpty ? '/' : path;
+  }
+
+  @override
+  RouteInformation restoreRouteInformation(String configuration) =>
+      RouteInformation(uri: Uri.parse(configuration));
+}
+
+class _GalleryRouterDelegate extends RouterDelegate<String>
+    with ChangeNotifier, PopNavigatorRouterDelegateMixin<String> {
+  _GalleryRouterDelegate({
+    required this.navigatorKey,
+    required this.initialRoute,
+    required this.onGenerateInitialRoutes,
+    required this.onGenerateRoute,
+    required this.observers,
+    required this.routeObserver,
+    required this.onSelectAppIndex,
+    required this.isAppIndex,
+    required this.hasRoute,
+  }) : _currentPath = initialRoute;
+
+  @override
+  final GlobalKey<NavigatorState> navigatorKey;
+  final String initialRoute;
+  final List<Route<dynamic>> Function(String route) onGenerateInitialRoutes;
+  final RouteFactory onGenerateRoute;
+  final List<NavigatorObserver> observers;
+  final _GalleryRouteObserver routeObserver;
+  final VoidCallback onSelectAppIndex;
+  final bool Function(String path) isAppIndex;
+  final bool Function(String path) hasRoute;
+
+  String _currentPath;
+  bool _handlingPlatformRoute = false;
+
+  @override
+  String get currentConfiguration => _currentPath;
+
+  void reportRouteChange(String path, {required bool isPop}) {
+    if (_handlingPlatformRoute || _currentPath == path) return;
+    _currentPath = path;
+    final context = navigatorKey.currentContext;
+    if (isPop && context != null) {
+      Router.neglect(context, notifyListeners);
+    } else {
+      notifyListeners();
+    }
+  }
+
+  @override
+  Future<void> setInitialRoutePath(String configuration) async {
+    _currentPath = configuration;
+  }
+
+  @override
+  Future<void> setNewRoutePath(String configuration) async {
+    final navigator = navigatorKey.currentState;
+    if (navigator == null || _currentPath == configuration) {
+      _currentPath = configuration;
+      return;
+    }
+    _handlingPlatformRoute = true;
+    try {
+      _currentPath = configuration;
+      final existing = routeObserver.findLastNamedRoute(configuration);
+      if (existing != null) {
+        navigator.popUntil((route) => identical(route, existing));
+      } else if (configuration == '/') {
+        navigator.popUntil((route) => route.isFirst);
+      } else if (isAppIndex(configuration)) {
+        onSelectAppIndex();
+      } else if (hasRoute(configuration)) {
+        navigator.pushNamed<void>(configuration);
+      }
+    } finally {
+      _handlingPlatformRoute = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Navigator(
+    key: navigatorKey,
+    initialRoute: initialRoute,
+    onGenerateInitialRoutes: (_, route) => onGenerateInitialRoutes(route),
+    onGenerateRoute: onGenerateRoute,
+    observers: observers,
+  );
+}
+
 class _GalleryRouteObserver extends NavigatorObserver {
   _GalleryRouteObserver({
     required this.fullscreenRoutes,
     required this.routeTab,
     required this.state,
+    required this.onTopNamedRouteChanged,
   });
 
   final Set<String> fullscreenRoutes;
   final int? Function(String? route) routeTab;
   final ValueNotifier<_ShellRouteState> state;
+  final void Function(String path, {required bool isPop})
+  onTopNamedRouteChanged;
   final List<PageRoute<dynamic>> _pages = [];
   bool _scheduled = false;
+  bool _pendingPop = false;
+
+  PageRoute<dynamic>? findLastNamedRoute(String name) {
+    for (var i = _pages.length - 1; i >= 0; i--) {
+      if (_pages[i].settings.name == name) return _pages[i];
+    }
+    return null;
+  }
+
+  String? _topNamedRoute() {
+    for (var i = _pages.length - 1; i >= 0; i--) {
+      final name = _pages[i].settings.name;
+      if (name != null && name.isNotEmpty) return name;
+    }
+    return null;
+  }
 
   _ShellRouteState _compute() => _ShellRouteState(
     showRail: !_pages.any((r) => fullscreenRoutes.contains(r.settings.name)),
     fixedTab: _pages.isEmpty ? null : routeTab(_pages.last.settings.name),
   );
 
-  void _sync() {
+  void _apply({required bool isPop}) {
+    final next = _compute();
+    if (state.value != next) state.value = next;
+    final top = _topNamedRoute();
+    if (top != null) onTopNamedRouteChanged(top, isPop: isPop);
+  }
+
+  void _sync({required bool isPop}) {
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
+      _pendingPop = isPop;
       if (_scheduled) return;
       _scheduled = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _scheduled = false;
-        final next = _compute();
-        if (state.value != next) state.value = next;
+        _apply(isPop: _pendingPop);
       });
       return;
     }
-    final next = _compute();
-    if (state.value != next) state.value = next;
+    _apply(isPop: isPop);
   }
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (route is PageRoute<dynamic>) {
       _pages.add(route);
-      _sync();
+      _sync(isPop: false);
     }
   }
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (route is PageRoute<dynamic> && _pages.remove(route)) {
-      _sync();
+      _sync(isPop: true);
     }
   }
 
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (route is PageRoute<dynamic> && _pages.remove(route)) {
-      _sync();
+      _sync(isPop: true);
     }
   }
 
@@ -379,7 +532,7 @@ class _GalleryRouteObserver extends NavigatorObserver {
       _pages.add(newRoute);
       changed = true;
     }
-    if (changed) _sync();
+    if (changed) _sync(isPop: false);
   }
 }
 

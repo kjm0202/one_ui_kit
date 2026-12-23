@@ -1,6 +1,5 @@
 import 'dart:ui' show SemanticsAction;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -229,17 +228,82 @@ void main() {
   }, variant: _ios);
 
   testWidgets(
-    'Android supports system back and shows gallery return only on web',
+    'Non-iOS platforms omit the gallery return bar and use system back',
     (tester) async {
       await launch(tester, route: GalaxyApp.settings.launchRoute);
-      if (kIsWeb) {
-        expect(_exit.hitTestable(), findsOneWidget);
-      } else {
-        expect(_exit, findsNothing);
-      }
+      expect(_exit, findsNothing);
       await back(tester);
       expect(find.byType(GalaxyHubPage), findsOneWidget);
     },
-    variant: const TargetPlatformVariant({TargetPlatform.android}),
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.macOS,
+    }),
+  );
+
+  testWidgets(
+    'Launching a demo pushes a distinct URL and browser back returns cleanly',
+    (tester) async {
+      final navCalls = <MethodCall>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.navigation,
+        (call) async {
+          navCalls.add(call);
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.navigation,
+          null,
+        ),
+      );
+
+      await launch(tester, size: const Size(1024, 768));
+      await openTab(tester, 'Apps');
+      await tap(tester, keyed('galaxy-demo-gallery'));
+      await tap(tester, keyed('launch-gallery'));
+      expect(_exit, findsNothing);
+      expect(find.byType(OneUiNavigationRail), findsNothing);
+
+      final updates = navCalls
+          .where((c) => c.method == 'routeInformationUpdated')
+          .map((c) => c.arguments as Map<Object?, Object?>)
+          .toList();
+      expect(
+        updates.any(
+          (args) =>
+              args['uri'] == GalaxyApp.gallery.route &&
+              args['replace'] == false,
+        ),
+        isTrue,
+      );
+      expect(
+        updates.any(
+          (args) =>
+              args['uri'] == GalaxyApp.gallery.launchRoute &&
+              args['replace'] == false,
+        ),
+        isTrue,
+      );
+
+      // Open a nested album inside the demo, then simulate browser Back to the app overview URL.
+      await tap(tester, find.text('여행'));
+      final encoded = const JSONMethodCodec().encodeMethodCall(
+        MethodCall('pushRouteInformation', <String, Object?>{
+          'location': GalaxyApp.gallery.route,
+          'state': null,
+        }),
+      );
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/navigation',
+        encoded,
+        (_) {},
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AppOverviewPage), findsOneWidget);
+      expect(find.byType(OneUiNavigationRail), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.macOS}),
   );
 }
