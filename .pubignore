@@ -1,5 +1,5 @@
-# Publish the library and a runnable sample. Keep the gallery, Samsung
-# artwork, research inputs, local screenshots and build outputs out of pub.
+# Publish the library, standalone sample and gallery app icons.
+# Keep the full gallery, photos, research and build outputs local.
 /*
 !/lib/
 !/pubspec.yaml
@@ -14,3 +14,8 @@
 !/example/
 /example/*
 !/example/example.dart
+!/example/assets/
+/example/assets/*
+!/example/assets/app_icons/
+/example/assets/app_icons/*
+!/example/assets/app_icons/*.png
