@@ -7,7 +7,7 @@ Samsung One UI 8.5 and 9. Its only runtime dependency is the Flutter SDK.
 
 ## Getting started
 
-The 1.0.0 package targets Flutter 3.50 or later and Dart 3.14.2 or later
+The 1.0.0 package targets Flutter 3.50.0 or later and Dart 3.14.0 or later
 in the Dart 3 series. From a local checkout, point a Flutter application's
 dependency at the package directory and run `flutter pub get`.
 
