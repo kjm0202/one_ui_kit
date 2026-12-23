@@ -283,4 +283,120 @@ void main() {
     await t.pump();
     expect(HSVColor.fromColor(value!).hue, closeTo(175, .25));
   });
+
+  testWidgets(
+    'dialog and picker action buttons use 26dp recoil pill with 4dp inset',
+    (t) async {
+      void expectActionButton(String label) {
+        final button = find.ancestor(
+          of: find.text(label),
+          matching: find.byType(OneUiTappable),
+        );
+        expect(button, findsOneWidget, reason: label);
+        final tappable = t.widget<OneUiTappable>(button);
+        expect(tappable.borderRadius, OneUiRadius.dialogBorder, reason: label);
+        expect(
+          tappable.hitPadding,
+          const EdgeInsets.symmetric(horizontal: 4),
+          reason: label,
+        );
+        expect(tappable.pressScale, 0.96, reason: label);
+
+        final feedback = t.widget<AnimatedContainer>(
+          find.descendant(of: button, matching: find.byType(AnimatedContainer)),
+        );
+        final shape = (feedback.decoration! as ShapeDecoration).shape;
+        final rect =
+            Offset.zero &
+            t.getSize(
+              find.descendant(
+                of: button,
+                matching: find.byType(AnimatedContainer),
+              ),
+            );
+        final path = shape.getOuterPath(rect, textDirection: TextDirection.ltr);
+        // Sharp corner is outside the 26dp-radius capsule; inset midpoint is inside.
+        expect(path.contains(const Offset(1, 1)), isFalse, reason: label);
+        expect(
+          path.contains(Offset(rect.height / 2, rect.height / 2)),
+          isTrue,
+          reason: label,
+        );
+      }
+
+      late BuildContext host;
+      await t.pumpWidget(
+        OneUiApp(
+          home: Builder(
+            builder: (context) {
+              host = context;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+
+      // 1. Standard OneUiDialog
+      final alert = showOneUiDialog<void>(
+        context: host,
+        builder: (ctx) => OneUiDialog(
+          title: 'Delete',
+          actions: [
+            OneUiDialogAction(
+              label: 'Cancel',
+              onPressed: () => Navigator.pop(ctx),
+            ),
+            OneUiDialogAction(
+              label: 'Confirm',
+              onPressed: () => Navigator.pop(ctx),
+            ),
+          ],
+        ),
+      );
+      await t.pumpAndSettle();
+      expectActionButton('Cancel');
+      expectActionButton('Confirm');
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      await alert;
+
+      // 2. Date picker dialog
+      final date = showOneUiDatePicker(
+        context: host,
+        firstDate: DateTime(2020),
+        lastDate: DateTime(2030),
+        initialDate: DateTime(2026, 12, 24),
+      );
+      await t.pumpAndSettle();
+      expectActionButton('Cancel');
+      expectActionButton('Done');
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      await date;
+
+      // 3. Time picker dialog
+      final time = showOneUiTimePicker(
+        context: host,
+        initialTime: const OneUiTimeOfDay(hour: 9, minute: 30),
+      );
+      await t.pumpAndSettle();
+      expectActionButton('Cancel');
+      expectActionButton('Done');
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      await time;
+
+      // 4. Color picker dialog
+      final color = showOneUiColorPicker(
+        context: host,
+        initialColor: OneUiColors.primary,
+      );
+      await t.pumpAndSettle();
+      expectActionButton('Cancel');
+      expectActionButton('Apply');
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      await color;
+    },
+  );
 }

@@ -229,16 +229,19 @@ class _DialogActionButton extends StatelessWidget {
         : action.isPrimary
         ? colors.primary
         : colors.onSurface;
+    // sesl_dialog_btn_default_borderless_recoil_background_light/dark:
+    // 4dp horizontal inset around a 26dp-radius SeslShapeDrawable mask,
+    // paired with sesl_recoil_dialog_button_selector (.96 press scale).
     Widget button = OneUiTappable(
       onTap: action.onPressed,
-      borderRadius: const BorderRadius.all(Radius.circular(4)),
-      pressScale: 1,
+      hitPadding: const EdgeInsets.symmetric(horizontal: 4),
+      borderRadius: OneUiRadius.dialogBorder,
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: minHeight, minWidth: 42),
+        constraints: BoxConstraints(minHeight: minHeight, minWidth: 34),
         child: Center(
           child: Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: threeButtons ? 15 : 12,
+              horizontal: threeButtons ? 11 : 8,
               vertical: 4,
             ),
             child: Text(
