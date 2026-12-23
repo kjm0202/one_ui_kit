@@ -201,16 +201,17 @@ class _CheckboxPainter extends CustomPainter {
       canvas.restore();
       return;
     }
+    final origin = center - const Offset(12, 12);
     final path = Path();
     if (mixed) {
       path
-        ..moveTo(7, 12)
-        ..lineTo(17, 12);
+        ..moveTo(origin.dx + 7, origin.dy + 12)
+        ..lineTo(origin.dx + 17, origin.dy + 12);
     } else {
       path
-        ..moveTo(7.16, 11.27)
-        ..lineTo(11.04, 15.16)
-        ..lineTo(16.81, 9.37);
+        ..moveTo(origin.dx + 7.16, origin.dy + 11.27)
+        ..lineTo(origin.dx + 11.04, origin.dy + 15.16)
+        ..lineTo(origin.dx + 16.81, origin.dy + 9.37);
     }
     final metric = path.computeMetrics().first;
     canvas.drawPath(

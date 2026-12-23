@@ -222,6 +222,47 @@ void main() {
     expect(await _rgba(t, 19, 23), 0x127856FF);
     expect(await _rgba(t, 20, 14), 0x3754EFFF);
   });
+
+  testWidgets('mixed and high-contrast checkbox marks center inside the disc', (
+    t,
+  ) async {
+    await _show(
+      t,
+      OneUiCheckbox(
+        tristate: true,
+        value: null,
+        activeColor: const Color(0xFF3754EF),
+        onChanged: (_) {},
+      ),
+    );
+    // 40×40 target centers the r=10 disc at (20, 20), dash spans x=15..25 at y=20.
+    expect(await _rgba(t, 16, 20), 0xFFFFFFFF);
+    expect(await _rgba(t, 20, 20), 0xFFFFFFFF);
+    expect(await _rgba(t, 24, 20), 0xFFFFFFFF);
+    expect(await _rgba(t, 16, 16), 0x3754EFFF);
+    expect(await _rgba(t, 20, 16), 0x3754EFFF);
+    expect(await _rgba(t, 20, 24), 0x3754EFFF);
+
+    await t.pumpWidget(
+      OneUiApp(
+        home: MediaQuery(
+          data: const MediaQueryData(highContrast: true),
+          child: Center(
+            child: RepaintBoundary(
+              key: _key,
+              child: OneUiCheckbox(
+                value: true,
+                activeColor: const Color(0xFF3754EF),
+                onChanged: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(await _rgba(t, 19, 23), 0xFFFFFFFF);
+    expect(await _rgba(t, 20, 14), 0x3754EFFF);
+  });
   for (final compact in [false, true]) {
     testWidgets(
       'sesl_switchthumb_off transparent rim and scale (compact=$compact)',
