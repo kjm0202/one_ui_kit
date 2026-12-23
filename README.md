@@ -1,29 +1,36 @@
 # One UI Kit
 
-Build a Flutter settings screen with a large, collapsible title, grouped rows
-and switches. Or use a single picker, menu or button in an existing Material
-or Cupertino app. One UI Kit is an independent implementation inspired by
-Samsung One UI 8.5 and 9. Its only runtime dependency is the Flutter SDK.
+[pub.dev](https://pub.dev/packages/one_ui_kit) · [API reference](https://pub.dev/documentation/one_ui_kit/latest/) · [Example](https://pub.dev/packages/one_ui_kit/example) · [Changelog](https://pub.dev/packages/one_ui_kit/changelog)
 
-## Getting started
+One UI Kit is a Flutter widget library inspired by Samsung One UI 8.5 and 9.
+Build a settings page with a collapsible title and grouped controls, or add
+a single picker to an existing Material or Cupertino app. The Flutter SDK
+is the only runtime dependency.
 
-The 1.0.0 package targets Flutter 3.50.0 or later and Dart 3.14.0 or later
-in the Dart 3 series. From a local checkout, point a Flutter application's
-dependency at the package directory and run `flutter pub get`.
+## Installation
+
+One UI Kit 1.0.0 requires Flutter 3.50.0 or later and Dart 3.14.0 or later
+in the Dart 3 series.
+
+Run this command in your Flutter project directory.
+
+```sh
+flutter pub add one_ui_kit
+```
+
+To specify the version in `pubspec.yaml` yourself, add the dependency below
+and run `flutter pub get`.
 
 ```yaml
 dependencies:
-  one_ui_kit:
-    path: ../one_ui_kit
+  one_ui_kit: ^1.0.0
 ```
 
-For the hosted release, use `flutter pub add one_ui_kit` once the package
-is available on pub.dev.
+## Build a settings page
 
-## A settings screen
-
-Paste this into `lib/main.dart`. Scroll up to collapse the title. Toggle the
-switch to update the subtitle. The value is local to the example.
+Paste this example into `lib/main.dart` and run `flutter run`. Scroll up to
+collapse the title, then tap the switch to change the Wi-Fi subtitle.
+The switch only changes the label in this example.
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -71,16 +78,16 @@ class _SettingsPageState extends State<SettingsPage> {
 }
 ```
 
-`OneUiApp` follows system brightness by default. Pass `theme` and `darkTheme`
-to customize both palettes. `OneUiCollapsingList(adaptiveHeader: true)`
-uses the available window height, so short landscape windows get a compact
-toolbar. Supply `startCollapsed: true` to open a long list at its first row.
+`OneUiCollapsingList` uses a compact toolbar when `adaptiveHeader` is enabled
+and the window is too short for a large title. To open the page with the
+title already collapsed, set `startCollapsed: true`.
 
-## Using individual widgets
+## Add a date picker to an existing app
 
-Import `package:one_ui_kit/one_ui_kit.dart` alongside your usual Flutter
-imports. This widget can sit inside an existing page. It uses the surrounding
-navigator to show a date picker and ignores cancellation.
+Keep your `MaterialApp` or `CupertinoApp`. Call `dateButton(context, onPicked)`
+from a widget below your app’s `Navigator`. The button opens a picker for
+the current and following calendar years. Dismissing it leaves the previous
+selection unchanged.
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -103,51 +110,45 @@ Widget dateButton(BuildContext context, ValueChanged<DateTime> onPicked) {
 }
 ```
 
-Wrap part of a page in `OneUiTheme` to change its accent, typeface or blur
-settings. Fonts are optional. `OneUiTypography.loadDeviceFonts()` can use
-compatible fonts already installed on Android. Other devices use font
-fallbacks, so line breaks can differ.
+## Choose a component
 
-## Finding a component
-
-| For | Start with |
+| Task | Start with |
 | --- | --- |
-| Page layout | `OneUiApp`, `OneUiApp.router`, `OneUiScaffold`, `OneUiPageRoute` |
-| Large titles and lists | `OneUiCollapsingList`, `OneUiSliverAppBar`, `OneUiCardGroup`, `OneUiListTile` |
-| Navigation | `OneUiNavigationBar`, `OneUiNavigationRail`, `OneUiTabView` |
-| Input | `OneUiButton`, `OneUiTextFormField`, `OneUiSwitch`, `OneUiSlider` |
-| Decisions and feedback | `showOneUiDialog`, `showOneUiBottomSheet`, `showOneUiToast` |
-| Pickers | `showOneUiDatePicker`, `showOneUiTimePicker`, `showOneUiColorPicker` |
-| Styles | `OneUiColorScheme`, `OneUiTypography`, `OneUiSpacing`, `OneUiRadius`, `OneUiMotion` |
-| Icons and badges | `OneUiIcons`, `OneUiIcon`, `OneUiAppIcon.image`, `OneUiBadge` |
+| Set up routing | [OneUiApp](https://pub.dev/documentation/one_ui_kit/latest/one_ui_kit/OneUiApp-class.html), `OneUiApp.router`, `OneUiPageRoute` |
+| Group settings | [OneUiCardGroup](https://pub.dev/documentation/one_ui_kit/latest/one_ui_kit/OneUiCardGroup-class.html), `OneUiListTile`, `OneUiSwitch` |
+| Adapt navigation to screen width | [OneUiScaffold](https://pub.dev/documentation/one_ui_kit/latest/one_ui_kit/OneUiScaffold-class.html), `OneUiNavigationBar`, `OneUiNavigationRail` |
+| Collect input | [OneUiTextFormField](https://pub.dev/documentation/one_ui_kit/latest/one_ui_kit/OneUiTextFormField-class.html), `OneUiDropdownFormField`, `OneUiSlider` |
+| Ask for confirmation or show feedback | [showOneUiDialog](https://pub.dev/documentation/one_ui_kit/latest/one_ui_kit/showOneUiDialog.html), `showOneUiBottomSheet`, `showOneUiToast` |
+| Pick a date, time or color | [showOneUiDatePicker](https://pub.dev/documentation/one_ui_kit/latest/one_ui_kit/showOneUiDatePicker.html), `showOneUiTimePicker`, `showOneUiColorPicker` |
+| Display icons and badges | [OneUiIcons](https://pub.dev/documentation/one_ui_kit/latest/one_ui_kit/OneUiIcons-class.html), `OneUiIcon`, `OneUiAppIcon.image`, `OneUiBadge` |
 
-## Try the gallery
+## Customize the theme
 
-From a source checkout, run `cd example`, `flutter pub get` and `flutter run`.
-The gallery has searchable previews, live Dart snippets and nine Korean app
-demos. Try **Apps → Gallery → Open example → 메뉴 → 설정** for a menu that
-opens a selection dialog. On iOS, use **Back to Gallery** at the top of a
-demo. On Android, use the system back gesture or button.
+`OneUiApp` follows the system’s light or dark setting by default. Pass
+`OneUiThemeData.light()` to `theme` and `OneUiThemeData.dark()` to `darkTheme`.
+Both accept `primaryColor`, `fontFamily` and `blurEnabled`.
 
-The repository includes a longer usage guide in `doc/usage.md` and the
-gallery instructions in `example/README.md`. The package example is a
-standalone Flutter screen with no image or font assets.
+To style just one section, wrap it in [OneUiTheme](https://pub.dev/documentation/one_ui_kit/latest/one_ui_kit/OneUiTheme-class.html).
+Inside that section, use `OneUiTheme.of(context)` to read the active color
+scheme and text styles.
 
-## Trademarks and artwork
+The package ships without font files. On Android, you can optionally call
+`WidgetsFlutterBinding.ensureInitialized()` and then
+`await OneUiTypography.loadDeviceFonts()` before `runApp` to use compatible
+fonts already installed on the device.
 
-Samsung, Samsung Galaxy and One UI are trademarks or registered trademarks
-of Samsung Electronics Co., Ltd. This independent project has no affiliation
-with, sponsorship from or endorsement by Samsung Electronics Co., Ltd.
+## License and attribution
 
-The Samsung app icons in the gallery belong to their respective rights
-holders. The package archive excludes the gallery images and device
-resource archives. Use your own authorized artwork with `OneUiAppIcon.image`.
+One UI Kit is an independent project with no affiliation with, sponsorship
+from or endorsement by Samsung Electronics Co., Ltd. Samsung, Samsung Galaxy
+and One UI are trademarks or registered trademarks of Samsung Electronics
+Co., Ltd.
 
-The library includes monochrome paths adapted from Samsung app drawables
-and custom-drawn glyphs. Third-party artwork, fonts and trademarks
-remain the property of their respective rights holders.
+The project uses the [MIT License](https://pub.dev/packages/one_ui_kit/license).
+Third-party artwork, fonts and trademarks remain the property of their
+respective rights holders. The icon library includes monochrome paths
+adapted from Samsung app drawables and eight original kit glyphs.
 
-## License
-
-This project is licensed under the [MIT License](LICENSE). Third-party artwork,
-fonts and trademarks remain the property of their respective rights holders.
+The Samsung app icons in the source repository’s gallery are excluded from
+the pub.dev package. Use artwork you own or have permission to use with
+`OneUiAppIcon.image`.
