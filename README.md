@@ -144,5 +144,10 @@ holders. The package archive excludes the gallery images and device
 resource archives. Use your own authorized artwork with `OneUiAppIcon.image`.
 
 The library includes monochrome paths adapted from Samsung app drawables
-and custom-drawn glyphs. Rights to third-party designs and marks
-remain with their respective owners.
+and custom-drawn glyphs. Third-party artwork, fonts and trademarks
+remain the property of their respective rights holders.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE). Third-party artwork,
+fonts and trademarks remain the property of their respective rights holders.
