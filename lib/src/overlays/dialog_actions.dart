@@ -229,13 +229,15 @@ class _DialogActionButton extends StatelessWidget {
         : action.isPrimary
         ? colors.primary
         : colors.onSurface;
-    // sesl_dialog_btn_default_borderless_recoil_background_light/dark:
-    // 4dp horizontal inset around a 26dp-radius SeslShapeDrawable mask,
-    // paired with sesl_recoil_dialog_button_selector (.96 press scale).
+    // Clock sesl_dialog_btn_default_borderless_recoil_background_light/dark
+    // uses a fixed 26dp mask. Keep circular arcs even when large text makes
+    // the button taller than 52dp and the default squircle stops being a pill.
     Widget button = OneUiTappable(
       onTap: action.onPressed,
       hitPadding: const EdgeInsets.symmetric(horizontal: 4),
-      borderRadius: OneUiRadius.dialogBorder,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(26)),
+      ),
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: minHeight, minWidth: 34),
         child: Center(

@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:one_ui_kit/one_ui_kit.dart';
@@ -284,6 +287,99 @@ void main() {
     expect(HSVColor.fromColor(value!).hue, closeTo(175, .25));
   });
 
+  // Clock 12.6.06.2 sesl_alert_dialog_button_bar (-Vw.xml) selects the
+  // AppCompat dialog button masks IQm.xml (light) and iXU.xml (night).
+  // Both inset left/right by 4dp, with no RTL override. The pressed state
+  // in sesl_recoil_dialog_button_selector (4_c.xml) scales both axes to .96.
+  for (final (scale, direction, mode) in [
+    (1.0, TextDirection.ltr, OneUiThemeMode.dark),
+    (2.0, TextDirection.rtl, OneUiThemeMode.light),
+  ]) {
+    testWidgets('date picker paints rounded pressed ends at ${scale}x', (
+      t,
+    ) async {
+      _phone(t);
+      const screen = Key('screen');
+      await t.pumpWidget(
+        OneUiApp(
+          themeMode: mode,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: Directionality(
+              textDirection: direction,
+              child: RepaintBoundary(key: screen, child: child),
+            ),
+          ),
+          home: const Text('Open'),
+        ),
+      );
+      final result = showOneUiDatePicker(
+        context: t.element(find.text('Open')),
+        locale: const Locale('ko'),
+        firstDate: DateTime(2026, 12, 24),
+        lastDate: DateTime(2030),
+        initialDate: DateTime(2026, 12, 24),
+      );
+      await t.pumpAndSettle();
+      final cancel = find.ancestor(
+        of: find.text('취소'),
+        matching: find.byType(OneUiTappable),
+      );
+      final target = t.getRect(cancel);
+      // The drawable inset must not shrink the touch target.
+      final press = await t.startGesture(
+        target.centerLeft + const Offset(2, 0),
+      );
+      await t.pumpAndSettle();
+      final boundary = t.renderObject<RenderRepaintBoundary>(
+        find.byKey(screen),
+      );
+      final density = t.view.devicePixelRatio;
+      final (bytes, width) = (await t.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: density);
+        try {
+          final data = await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
+          return (data!, image.width);
+        } finally {
+          image.dispose();
+        }
+      }))!;
+      int pixel(Offset point) {
+        final p = point * density;
+        return bytes.getUint32(4 * (p.dy.floor() * width + p.dx.floor()));
+      }
+
+      final mask = Rect.fromCenter(
+        center: target.center,
+        width: (target.width - 8) * .96,
+        height: target.height * .96,
+      );
+      final background = pixel(target.centerLeft + const Offset(2, 0));
+      final tint = pixel(mask.centerLeft + const Offset(2, 0));
+      expect(tint, isNot(background));
+      // A 26dp radius clamps to half the normal button height. Check the
+      // diagonal on both sides of the arc, away from antialiased pixels.
+      final radius = (mask.height / 2).clamp(0.0, 26 * .96);
+      for (final sign in [-1.0, 1.0]) {
+        final edge = mask.center + Offset(sign * mask.width / 2, 0);
+        expect(pixel(edge + Offset(sign, 0)), background);
+        expect(pixel(edge - Offset(sign, 0)), tint);
+        for (final y in [-1.0, 1.0]) {
+          final corner = edge + Offset(0, y * mask.height / 2);
+          final diagonal = Offset(sign, y) * radius;
+          expect(pixel(corner - diagonal * .22), background);
+          expect(pixel(corner - diagonal * .36), tint);
+        }
+      }
+      await press.up();
+      await t.pumpAndSettle();
+      expect(await result, isNull);
+    });
+  }
+
   testWidgets(
     'dialog and picker action buttons use 26dp recoil pill with 4dp inset',
     (t) async {
@@ -294,34 +390,19 @@ void main() {
         );
         expect(button, findsOneWidget, reason: label);
         final tappable = t.widget<OneUiTappable>(button);
-        expect(tappable.borderRadius, OneUiRadius.dialogBorder, reason: label);
+        expect(
+          tappable.shape,
+          const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(26)),
+          ),
+          reason: label,
+        );
         expect(
           tappable.hitPadding,
           const EdgeInsets.symmetric(horizontal: 4),
           reason: label,
         );
         expect(tappable.pressScale, 0.96, reason: label);
-
-        final feedback = t.widget<AnimatedContainer>(
-          find.descendant(of: button, matching: find.byType(AnimatedContainer)),
-        );
-        final shape = (feedback.decoration! as ShapeDecoration).shape;
-        final rect =
-            Offset.zero &
-            t.getSize(
-              find.descendant(
-                of: button,
-                matching: find.byType(AnimatedContainer),
-              ),
-            );
-        final path = shape.getOuterPath(rect, textDirection: TextDirection.ltr);
-        // Sharp corner is outside the 26dp-radius capsule; inset midpoint is inside.
-        expect(path.contains(const Offset(1, 1)), isFalse, reason: label);
-        expect(
-          path.contains(Offset(rect.height / 2, rect.height / 2)),
-          isTrue,
-          reason: label,
-        );
       }
 
       late BuildContext host;
